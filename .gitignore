@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Database (tự tạo + seed khi chạy lần đầu)
+data/*.db
+data/*.db-journal
+
+# Hệ điều hành / IDE
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,82 @@
+﻿ID,Công việc,Mô tả,Nhân sự,Ngày,Độ ưu tiên,Trạng thái,Quá hạn,Ghi chú,Hoàn thành lúc
+1,Họp giao ban đầu ngày,Tổng hợp nhanh tiến độ và kế hoạch trong ngày,Lê Minh Châu,2026-11-02,Thấp,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-02 09:43:00
+2,Tổng hợp chấm công,Đối chiếu ngày công và tăng ca,Hoàng Thu Hà,2026-11-02,Thấp,Hoàn thành,,,2026-11-02 08:05:00
+4,Lên kế hoạch nội dung tháng,Phân bổ chủ đề theo tuần,Phạm Quốc Dũng,2026-11-03,Trung bình,Đang làm,Có,,
+5,Họp giao ban đầu ngày,Tổng hợp nhanh tiến độ và kế hoạch trong ngày,Trần Thị Bình,2026-11-03,Trung bình,Hoàn thành,,"Vướng dữ liệu đầu vào, đang gỡ",2026-11-03 10:13:00
+3,Theo dõi công nợ,Nhắc khách thanh toán đến hạn,Hoàng Thu Hà,2026-11-03,Thấp,Hoàn thành,,,2026-11-03 16:26:00
+6,Viết báo cáo tuần,"Tổng hợp kết quả, khó khăn và đề xuất",Lê Minh Châu,2026-11-04,Trung bình,Đang làm,Có,Ưu tiên xử lý trước 15h,
+7,Cập nhật tiến độ dự án,Cập nhật trạng thái công việc lên bảng theo dõi,Phạm Quốc Dũng,2026-11-04,Trung bình,Chưa làm,Có,"Đã trao đổi với khách, chờ phản hồi",
+8,Sao lưu dữ liệu hệ thống,Kiểm tra bản backup và dung lượng lưu trữ,Nguyễn Văn An,2026-11-04,Trung bình,Đang làm,Có,Cần phối hợp với bộ phận liên quan,
+9,Đánh giá hiệu suất chiến dịch,"So sánh CPC, CTR giữa các nhóm quảng cáo",Lê Minh Châu,2026-11-04,Trung bình,Hoàn thành,,,2026-11-04 08:42:00
+10,Cập nhật tiến độ dự án,Cập nhật trạng thái công việc lên bảng theo dõi,Phạm Quốc Dũng,2026-11-05,Trung bình,Hoàn thành,,,2026-11-05 13:10:00
+12,Thiết kế banner khuyến mãi,Banner cho chiến dịch cuối tháng,Trần Thị Bình,2026-11-05,Trung bình,Hoàn thành,,,2026-11-05 15:24:00
+11,Lập ngân sách tháng tới,Dự toán chi phí theo hạng mục,Lê Minh Châu,2026-11-05,Thấp,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-05 09:38:00
+13,Viết báo cáo tuần,"Tổng hợp kết quả, khó khăn và đề xuất",Hoàng Thu Hà,2026-11-05,Thấp,Hoàn thành,,"Vướng dữ liệu đầu vào, đang gỡ",2026-11-05 08:14:00
+14,Kiểm tra chất lượng sản phẩm,Lấy mẫu ngẫu nhiên theo lô,Phạm Quốc Dũng,2026-11-06,Trung bình,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-06 17:56:00
+15,Gọi điện chăm sóc khách hàng,Danh sách khách hàng đến hạn tái tục,Lê Minh Châu,2026-11-06,Thấp,Hoàn thành,,,2026-11-06 15:09:00
+17,Tổng hợp chấm công,Đối chiếu ngày công và tăng ca,Trần Thị Bình,2026-11-07,Cao,Hoàn thành,,"Vướng dữ liệu đầu vào, đang gỡ",2026-11-07 15:05:00
+18,Đào tạo nhân sự mới,Hướng dẫn quy trình và công cụ làm việc,Nguyễn Văn An,2026-11-07,Cao,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-07 10:50:00
+16,Thiết kế banner khuyến mãi,Banner cho chiến dịch cuối tháng,Hoàng Thu Hà,2026-11-07,Trung bình,Hoàn thành,,,2026-11-07 17:25:00
+19,Lên kế hoạch nội dung tháng,Phân bổ chủ đề theo tuần,Lê Minh Châu,2026-11-09,Cao,Đang làm,Có,,
+22,Họp review sprint,Demo tính năng và rút kinh nghiệm,Lê Minh Châu,2026-11-09,Cao,Hoàn thành,,,2026-11-09 16:58:00
+23,Theo dõi công nợ,Nhắc khách thanh toán đến hạn,Lê Minh Châu,2026-11-09,Cao,Hoàn thành,,,2026-11-09 11:09:00
+20,Cập nhật tiến độ dự án,Cập nhật trạng thái công việc lên bảng theo dõi,Nguyễn Văn An,2026-11-09,Trung bình,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-09 12:49:00
+21,Sao lưu dữ liệu hệ thống,Kiểm tra bản backup và dung lượng lưu trữ,Lê Minh Châu,2026-11-09,Thấp,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-09 15:00:00
+26,Theo dõi công nợ,Nhắc khách thanh toán đến hạn,Phạm Quốc Dũng,2026-11-10,Cao,Chưa làm,Có,Cần phối hợp với bộ phận liên quan,
+24,Đào tạo nhân sự mới,Hướng dẫn quy trình và công cụ làm việc,Nguyễn Văn An,2026-11-10,Trung bình,Hoàn thành,,,2026-11-10 09:59:00
+25,Sắp xếp & lưu trữ hồ sơ,Lưu trữ hồ sơ bản cứng theo danh mục,Lê Minh Châu,2026-11-10,Thấp,Hoàn thành,,,2026-11-10 17:05:00
+28,Tối ưu truy vấn báo cáo,Giảm thời gian tải trang báo cáo,Hoàng Thu Hà,2026-11-11,Trung bình,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-11 12:25:00
+29,Chuẩn bị báo giá cho khách,Theo yêu cầu đã nhận qua email,Lê Minh Châu,2026-11-11,Trung bình,Hoàn thành,,,2026-11-11 09:15:00
+27,Chuẩn bị tài liệu họp,Soạn agenda và tài liệu đính kèm,Hoàng Thu Hà,2026-11-11,Thấp,Hoàn thành,,,2026-11-11 17:27:00
+30,Gọi điện chăm sóc khách hàng,Danh sách khách hàng đến hạn tái tục,Hoàng Thu Hà,2026-11-12,Trung bình,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-12 08:04:00
+31,Họp giao ban đầu ngày,Tổng hợp nhanh tiến độ và kế hoạch trong ngày,Nguyễn Văn An,2026-11-12,Thấp,Chưa làm,Có,"Vướng dữ liệu đầu vào, đang gỡ",
+33,Theo dõi công nợ,Nhắc khách thanh toán đến hạn,Trần Thị Bình,2026-11-13,Trung bình,Đang làm,Có,,
+35,Đăng bài fanpage,Nội dung theo lịch content đã duyệt,Nguyễn Văn An,2026-11-13,Trung bình,Chưa làm,Có,,
+32,Cập nhật tiến độ dự án,Cập nhật trạng thái công việc lên bảng theo dõi,Phạm Quốc Dũng,2026-11-13,Thấp,Hoàn thành,,"Đã trao đổi với khách, chờ phản hồi",2026-11-13 17:36:00
+34,Thiết kế banner khuyến mãi,Banner cho chiến dịch cuối tháng,Nguyễn Văn An,2026-11-13,Thấp,Hoàn thành,,"Đã trao đổi với khách, chờ phản hồi",2026-11-13 14:26:00
+36,Sao lưu dữ liệu hệ thống,Kiểm tra bản backup và dung lượng lưu trữ,Lê Minh Châu,2026-11-14,Cao,Hoàn thành,,Cần phối hợp với bộ phận liên quan,2026-11-14 11:12:00
+37,Tổng hợp chấm công,Đối chiếu ngày công và tăng ca,Phạm Quốc Dũng,2026-11-14,Thấp,Hoàn thành,,"Vướng dữ liệu đầu vào, đang gỡ",2026-11-14 15:15:00
+39,Kiểm tra chất lượng sản phẩm,Lấy mẫu ngẫu nhiên theo lô,Nguyễn Văn An,2026-11-16,Cao,Đang làm,Có,,
+38,Họp review sprint,Demo tính năng và rút kinh nghiệm,Hoàng Thu Hà,2026-11-16,Thấp,Hoàn thành,,,2026-11-16 16:53:00
+44,Kiểm tra email & phản hồi khách hàng,"Ưu tiên email gấp, phản hồi trong buổi sáng",Hoàng Thu Hà,2026-11-17,Cao,Hoàn thành,,,2026-11-17 08:32:00
+40,Chuẩn bị báo giá cho khách,Theo yêu cầu đã nhận qua email,Trần Thị Bình,2026-11-17,Trung bình,Chưa làm,Có,,
+41,Sửa lỗi giao diện trang chủ,Lỗi hiển thị trên thiết bị di động,Phạm Quốc Dũng,2026-11-17,Trung bình,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-17 16:42:00
+42,Lập ngân sách tháng tới,Dự toán chi phí theo hạng mục,Phạm Quốc Dũng,2026-11-17,Thấp,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-17 08:37:00
+43,Sao lưu dữ liệu hệ thống,Kiểm tra bản backup và dung lượng lưu trữ,Hoàng Thu Hà,2026-11-17,Thấp,Hoàn thành,,"Đã trao đổi với khách, chờ phản hồi",2026-11-17 08:37:00
+45,Cập nhật tiến độ dự án,Cập nhật trạng thái công việc lên bảng theo dõi,Trần Thị Bình,2026-11-18,Trung bình,Chưa làm,Có,Cần phối hợp với bộ phận liên quan,
+46,Lên kế hoạch nội dung tháng,Phân bổ chủ đề theo tuần,Trần Thị Bình,2026-11-18,Trung bình,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-18 09:26:00
+47,Tối ưu truy vấn báo cáo,Giảm thời gian tải trang báo cáo,Hoàng Thu Hà,2026-11-18,Trung bình,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-18 12:13:00
+51,Chuẩn bị tài liệu họp,Soạn agenda và tài liệu đính kèm,Nguyễn Văn An,2026-11-19,Cao,Hoàn thành,,"Vướng dữ liệu đầu vào, đang gỡ",2026-11-19 10:28:00
+48,Thiết kế banner khuyến mãi,Banner cho chiến dịch cuối tháng,Lê Minh Châu,2026-11-19,Trung bình,Chưa làm,Có,,
+49,Đăng bài fanpage,Nội dung theo lịch content đã duyệt,Nguyễn Văn An,2026-11-19,Trung bình,Chưa làm,Có,,
+50,Sao lưu dữ liệu hệ thống,Kiểm tra bản backup và dung lượng lưu trữ,Nguyễn Văn An,2026-11-19,Trung bình,Hoàn thành,,,2026-11-19 10:59:00
+52,Lên kế hoạch nội dung tháng,Phân bổ chủ đề theo tuần,Nguyễn Văn An,2026-11-20,Trung bình,Hoàn thành,,,2026-11-20 09:56:00
+54,Kiểm tra bảo mật hệ thống,Rà soát log đăng nhập bất thường,Lê Minh Châu,2026-11-20,Trung bình,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-20 11:43:00
+55,Theo dõi công nợ,Nhắc khách thanh toán đến hạn,Lê Minh Châu,2026-11-20,Trung bình,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-20 08:05:00
+53,Kiểm tra chất lượng sản phẩm,Lấy mẫu ngẫu nhiên theo lô,Lê Minh Châu,2026-11-20,Thấp,Hoàn thành,,,2026-11-20 16:09:00
+59,Họp giao ban đầu ngày,Tổng hợp nhanh tiến độ và kế hoạch trong ngày,Lê Minh Châu,2026-11-21,Cao,Hoàn thành,,,2026-11-21 08:57:00
+56,Cập nhật website,Đăng tin tức và hình ảnh mới,Trần Thị Bình,2026-11-21,Trung bình,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-21 15:35:00
+57,Đăng bài fanpage,Nội dung theo lịch content đã duyệt,Phạm Quốc Dũng,2026-11-21,Trung bình,Hoàn thành,,,2026-11-21 10:34:00
+58,Kiểm tra email & phản hồi khách hàng,"Ưu tiên email gấp, phản hồi trong buổi sáng",Lê Minh Châu,2026-11-21,Trung bình,Hoàn thành,,,2026-11-21 10:02:00
+60,Gọi điện chăm sóc khách hàng,Danh sách khách hàng đến hạn tái tục,Trần Thị Bình,2026-11-21,Trung bình,Hoàn thành,,Cần phối hợp với bộ phận liên quan,2026-11-21 13:49:00
+61,Lên kế hoạch nội dung tháng,Phân bổ chủ đề theo tuần,Trần Thị Bình,2026-11-23,Cao,Đang làm,Có,"Đã trao đổi với khách, chờ phản hồi",
+63,Chuẩn bị tài liệu họp,Soạn agenda và tài liệu đính kèm,Phạm Quốc Dũng,2026-11-23,Cao,Đang làm,Có,"Vướng dữ liệu đầu vào, đang gỡ",
+65,Lập ngân sách tháng tới,Dự toán chi phí theo hạng mục,Nguyễn Văn An,2026-11-23,Cao,Hoàn thành,,,2026-11-23 15:22:00
+64,Thiết kế banner khuyến mãi,Banner cho chiến dịch cuối tháng,Trần Thị Bình,2026-11-23,Trung bình,Hoàn thành,,"Vướng dữ liệu đầu vào, đang gỡ",2026-11-23 09:24:00
+62,Tổng hợp chấm công,Đối chiếu ngày công và tăng ca,Nguyễn Văn An,2026-11-23,Thấp,Chưa làm,Có,"Vướng dữ liệu đầu vào, đang gỡ",
+68,Tối ưu truy vấn báo cáo,Giảm thời gian tải trang báo cáo,Nguyễn Văn An,2026-11-24,Cao,Hoàn thành,,,2026-11-24 17:16:00
+66,Thiết kế banner khuyến mãi,Banner cho chiến dịch cuối tháng,Trần Thị Bình,2026-11-24,Trung bình,Hoàn thành,,,2026-11-24 09:49:00
+67,Họp giao ban đầu ngày,Tổng hợp nhanh tiến độ và kế hoạch trong ngày,Lê Minh Châu,2026-11-24,Trung bình,Hoàn thành,,,2026-11-24 16:21:00
+70,Cập nhật tài liệu hướng dẫn,Bổ sung quy trình mới cho nhân sự,Phạm Quốc Dũng,2026-11-25,Cao,Hoàn thành,,"Đã trao đổi với khách, chờ phản hồi",2026-11-25 08:45:00
+69,Lên kế hoạch nội dung tháng,Phân bổ chủ đề theo tuần,Lê Minh Châu,2026-11-25,Trung bình,Hoàn thành,,,2026-11-25 17:32:00
+71,Theo dõi công nợ,Nhắc khách thanh toán đến hạn,Hoàng Thu Hà,2026-11-26,Trung bình,Chưa làm,Có,Ưu tiên xử lý trước 15h,
+72,Kiểm tra chất lượng sản phẩm,Lấy mẫu ngẫu nhiên theo lô,Trần Thị Bình,2026-11-26,Trung bình,Hoàn thành,,,2026-11-26 13:39:00
+73,Tổng hợp chấm công,Đối chiếu ngày công và tăng ca,Hoàng Thu Hà,2026-11-27,Trung bình,Hoàn thành,,,2026-11-27 14:44:00
+74,Phân tích dữ liệu bán hàng,Đối chiếu doanh thu theo kênh,Hoàng Thu Hà,2026-11-27,Thấp,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-27 14:43:00
+75,Lên kế hoạch nội dung tháng,Phân bổ chủ đề theo tuần,Phạm Quốc Dũng,2026-11-28,Trung bình,Hoàn thành,,"Đã trao đổi với khách, chờ phản hồi",2026-11-28 12:13:00
+76,Rà soát kho & tồn kho,Đối chiếu số liệu thực tế với phần mềm,Hoàng Thu Hà,2026-11-28,Trung bình,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-28 15:28:00
+77,Phân tích dữ liệu bán hàng,Đối chiếu doanh thu theo kênh,Trần Thị Bình,2026-11-28,Trung bình,Hoàn thành,,,2026-11-28 10:42:00
+80,Kiểm tra bảo mật hệ thống,Rà soát log đăng nhập bất thường,Phạm Quốc Dũng,2026-11-30,Trung bình,Hoàn thành,,Ưu tiên xử lý trước 15h,2026-11-30 15:26:00
+78,Theo dõi công nợ,Nhắc khách thanh toán đến hạn,Lê Minh Châu,2026-11-30,Thấp,Chưa làm,Có,,
+79,Tối ưu truy vấn báo cáo,Giảm thời gian tải trang báo cáo,Lê Minh Châu,2026-11-30,Thấp,Hoàn thành,,,2026-11-30 08:02:00
+81,Lên kế hoạch nội dung tháng,Phân bổ chủ đề theo tuần,Hoàng Thu Hà,2026-11-30,Thấp,Hoàn thành,,,2026-11-30 15:25:00
