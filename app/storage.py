@@ -1,8 +1,10 @@
-"""Lưu trữ dữ liệu: backup/khôi phục SQLite, kho báo cáo, xuất/nhập JSON.
+"""Lưu trữ dữ liệu: backup/khôi phục SQLite, kho báo cáo (folder con), xuất/nhập JSON.
 
 Thư mục dữ liệu (cạnh file tasks.db):
-  data/backups/  — các bản sao lưu .db
-  data/reports/  — kho file báo cáo .xlsx/.csv (mỗi file có link tải riêng)
+  data/backups/        — các bản sao lưu .db
+  data/reports/ngay/   — báo cáo ngày
+  data/reports/thang/  — báo cáo tháng
+  data/reports/nam/    — báo cáo năm
 """
 from __future__ import annotations
 
@@ -16,10 +18,12 @@ from .database import DB_PATH, get_conn
 DATA_DIR = DB_PATH.parent
 BACKUP_DIR = DATA_DIR / "backups"
 REPORTS_DIR = DATA_DIR / "reports"
+REPORT_KINDS = ("ngay", "thang", "nam")
 
 BACKUP_RE = re.compile(r"^qlcv-\d{8}-\d{6}-\d{6}\.db$")
 NGAY_RE = re.compile(r"^bao-cao-ngay-(\d{4}-\d{2}-\d{2})\.(xlsx|csv)$")
 THANG_RE = re.compile(r"^bao-cao-thang-(\d{4}-\d{2})\.(xlsx|csv)$")
+NAM_RE = re.compile(r"^bao-cao-nam-(\d{4})\.(xlsx|csv)$")
 
 VALID_STATUS = ("chua_lam", "dang_lam", "hoan_thanh")
 VALID_PRIORITY = ("thap", "trung_binh", "cao")
@@ -28,6 +32,20 @@ VALID_PRIORITY = ("thap", "trung_binh", "cao")
 def ensure_dirs() -> None:
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    for kind in REPORT_KINDS:
+        (REPORTS_DIR / kind).mkdir(parents=True, exist_ok=True)
+    _migrate_legacy_reports()
+
+
+def _migrate_legacy_reports() -> None:
+    """Chuyển file báo cáo cũ (nằm thẳng trong reports/) vào folder con."""
+    for p in list(REPORTS_DIR.iterdir()):
+        if p.is_file():
+            info = _report_info(p)
+            if info:
+                target = REPORTS_DIR / info["kind"] / p.name
+                if not target.exists():
+                    p.rename(target)
 
 
 def _now() -> str:
@@ -44,7 +62,7 @@ def _file_meta(path: Path) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Backup / khôi phục SQLite (dùng sqlite backup API — an toàn khi đang chạy)
+# Backup / khôi phục SQLite
 # ---------------------------------------------------------------------------
 
 
@@ -81,7 +99,6 @@ def backup_path(name: str) -> Path:
 
 
 def restore_backup(name: str) -> dict:
-    """Khôi phục từ bản sao lưu; tự tạo bản an toàn của dữ liệu hiện tại trước."""
     path = backup_path(name)
     safety = create_backup()
     src = sqlite3.connect(path)
@@ -99,29 +116,42 @@ def delete_backup(name: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Kho báo cáo — folder file + link tải
+# Kho báo cáo — folder con theo loại + link tải
 # ---------------------------------------------------------------------------
 
 
+def _kind_of(name: str) -> str | None:
+    if NGAY_RE.match(name):
+        return "ngay"
+    if THANG_RE.match(name):
+        return "thang"
+    if NAM_RE.match(name):
+        return "nam"
+    return None
+
+
 def _report_info(path: Path) -> dict | None:
-    m = NGAY_RE.match(path.name)
-    if m:
-        kind, period, fmt = "ngay", m.group(1), m.group(2)
+    kind = _kind_of(path.name)
+    if not kind:
+        return None
+    if kind == "ngay":
+        period, fmt = NGAY_RE.match(path.name).groups()
+    elif kind == "thang":
+        period, fmt = THANG_RE.match(path.name).groups()
     else:
-        m = THANG_RE.match(path.name)
-        if not m:
-            return None
-        kind, period, fmt = "thang", m.group(1), m.group(2)
+        period, fmt = NAM_RE.match(path.name).groups()
     meta = _file_meta(path)
-    meta.update(kind=kind, period=period, format=fmt, url=f"/api/reports/archive/{path.name}")
+    meta.update(kind=kind, period=period, format=fmt,
+                folder=kind, url=f"/api/reports/archive/{path.name}")
     return meta
 
 
 def save_report(filename: str, content: bytes) -> dict:
-    if not (NGAY_RE.match(filename) or THANG_RE.match(filename)):
+    kind = _kind_of(filename)
+    if not kind:
         raise ValueError("Tên file báo cáo không hợp lệ")
     ensure_dirs()
-    path = REPORTS_DIR / filename
+    path = REPORTS_DIR / kind / filename
     path.write_bytes(content)
     return _report_info(path)
 
@@ -129,22 +159,29 @@ def save_report(filename: str, content: bytes) -> dict:
 def list_reports() -> list[dict]:
     ensure_dirs()
     out = []
-    for p in REPORTS_DIR.iterdir():
-        if p.is_file():
-            info = _report_info(p)
-            if info:
-                out.append(info)
+    for kind in REPORT_KINDS:
+        folder = REPORTS_DIR / kind
+        if folder.is_dir():
+            for p in folder.iterdir():
+                if p.is_file():
+                    info = _report_info(p)
+                    if info:
+                        out.append(info)
     out.sort(key=lambda r: r["created_at"], reverse=True)
     return out
 
 
 def report_path(name: str) -> Path:
-    if not (NGAY_RE.match(name) or THANG_RE.match(name)):
+    kind = _kind_of(name)
+    if not kind:
         raise ValueError("Tên file báo cáo không hợp lệ")
-    p = REPORTS_DIR / name
-    if not p.is_file():
-        raise FileNotFoundError("Không tìm thấy file báo cáo")
-    return p
+    p = REPORTS_DIR / kind / name
+    if p.is_file():
+        return p
+    legacy = REPORTS_DIR / name  # tương thích file cũ chưa migrate
+    if legacy.is_file():
+        return legacy
+    raise FileNotFoundError("Không tìm thấy file báo cáo")
 
 
 def delete_report(name: str) -> None:
@@ -167,6 +204,8 @@ def storage_stats(conn) -> dict:
         "db_size": db_size,
         "members": conn.execute("SELECT COUNT(*) AS c FROM members").fetchone()["c"],
         "tasks": conn.execute("SELECT COUNT(*) AS c FROM tasks").fetchone()["c"],
+        "plans": conn.execute("SELECT COUNT(*) AS c FROM plans").fetchone()["c"],
+        "users": conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"],
         "backup_count": len(backups),
         "backup_size": sum(b["size"] for b in backups),
         "report_count": len(reports_),
@@ -178,24 +217,29 @@ def storage_stats(conn) -> dict:
 def export_data(conn) -> dict:
     return {
         "app": "quan-ly-cong-viec",
-        "version": 1,
+        "version": 2,
         "exported_at": _now(),
         "members": [dict(r) for r in conn.execute("SELECT * FROM members ORDER BY id")],
+        "plans": [dict(r) for r in conn.execute("SELECT * FROM plans ORDER BY id")],
         "tasks": [dict(r) for r in conn.execute("SELECT * FROM tasks ORDER BY id")],
     }
 
 
 def import_data(conn, payload: dict) -> dict:
-    """Nhập dữ liệu JSON (định dạng xuất từ app) — THAY THẾ toàn bộ dữ liệu hiện tại."""
+    """Nhập dữ liệu JSON — THAY THẾ toàn bộ dữ liệu hiện tại (validate trước khi ghi)."""
     if not isinstance(payload, dict) or "members" not in payload or "tasks" not in payload:
         raise ValueError("File JSON phải có khóa 'members' và 'tasks' (định dạng xuất từ ứng dụng)")
     members, tasks = payload["members"], payload["tasks"]
-    if not isinstance(members, list) or not isinstance(tasks, list):
-        raise ValueError("'members' và 'tasks' phải là danh sách")
+    plans = payload.get("plans", [])
+    if not isinstance(members, list) or not isinstance(tasks, list) or not isinstance(plans, list):
+        raise ValueError("'members', 'plans' và 'tasks' phải là danh sách")
 
     for m in members:
         if not isinstance(m, dict) or not m.get("name"):
             raise ValueError("Mỗi nhân sự phải có trường 'name'")
+    for p in plans:
+        if not isinstance(p, dict) or not p.get("name") or not p.get("start_date") or not p.get("end_date"):
+            raise ValueError("Mỗi kế hoạch phải có 'name', 'start_date', 'end_date'")
     for t in tasks:
         if not isinstance(t, dict) or not t.get("title") or not t.get("work_date"):
             raise ValueError("Mỗi công việc phải có 'title' và 'work_date'")
@@ -209,26 +253,35 @@ def import_data(conn, payload: dict) -> dict:
             raise ValueError(f"Độ ưu tiên không hợp lệ: {t.get('priority')!r}")
 
     conn.execute("DELETE FROM tasks")
+    conn.execute("DELETE FROM plans")
     conn.execute("DELETE FROM members")
-    conn.execute("DELETE FROM sqlite_sequence WHERE name IN ('tasks', 'members')")
+    conn.execute("DELETE FROM sqlite_sequence WHERE name IN ('tasks', 'members', 'plans')")
     try:
         for m in members:
             conn.execute(
                 "INSERT INTO members(id, name, role, color, created_at) VALUES (?, ?, ?, ?, ?)",
-                (m.get("id"), m["name"], m.get("role", ""), m.get("color", "#6366f1"),
+                (m.get("id"), m["name"], m.get("role", ""), m.get("color", "#2563eb"),
                  m.get("created_at") or _now()),
+            )
+        for p in plans:
+            conn.execute(
+                """INSERT INTO plans(id, name, description, owner_id, start_date, end_date, color, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (p.get("id"), p["name"], p.get("description", ""), p.get("owner_id"),
+                 p["start_date"], p["end_date"], p.get("color", "#2563eb"),
+                 p.get("created_at") or _now(), p.get("updated_at") or _now()),
             )
         for t in tasks:
             conn.execute(
                 """INSERT INTO tasks
-                   (id, title, description, member_id, work_date, priority, status,
+                   (id, title, description, member_id, plan_id, work_date, priority, status,
                     note, created_at, updated_at, completed_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (t.get("id"), t["title"], t.get("description", ""), t.get("member_id"),
-                 t["work_date"], t.get("priority", "trung_binh"), t.get("status", "chua_lam"),
-                 t.get("note", ""), t.get("created_at") or _now(),
+                 t.get("plan_id"), t["work_date"], t.get("priority", "trung_binh"),
+                 t.get("status", "chua_lam"), t.get("note", ""), t.get("created_at") or _now(),
                  t.get("updated_at") or _now(), t.get("completed_at")),
             )
     except sqlite3.IntegrityError as exc:
-        raise ValueError(f"Dữ liệu tham chiếu không hợp lệ (member_id?): {exc}") from exc
-    return {"ok": True, "members": len(members), "tasks": len(tasks)}
+        raise ValueError(f"Dữ liệu tham chiếu không hợp lệ (member_id/plan_id?): {exc}") from exc
+    return {"ok": True, "members": len(members), "plans": len(plans), "tasks": len(tasks)}

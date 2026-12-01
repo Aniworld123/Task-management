@@ -142,6 +142,7 @@ def _export_demo_reports() -> None:
         daily = reports.build_daily_report(conn, today.isoformat())
         monthly = reports.build_monthly_report(conn, month)
         prev_monthly = reports.build_monthly_report(conn, prev)
+        yearly = reports.build_yearly_report(conn, str(today.year))
     storage.save_report(f"bao-cao-ngay-{today.isoformat()}.xlsx", reports.daily_to_xlsx(daily).getvalue())
     storage.save_report(f"bao-cao-ngay-{today.isoformat()}.csv",
                         reports.tasks_to_csv(daily["tasks"], include_date=False).encode("utf-8-sig"))
@@ -149,10 +150,58 @@ def _export_demo_reports() -> None:
     storage.save_report(f"bao-cao-thang-{month}.csv",
                         reports.tasks_to_csv(monthly["tasks"], include_date=True).encode("utf-8-sig"))
     storage.save_report(f"bao-cao-thang-{prev}.xlsx", reports.monthly_to_xlsx(prev_monthly).getvalue())
+    storage.save_report(f"bao-cao-nam-{today.year}.xlsx", reports.yearly_to_xlsx(yearly).getvalue())
+    storage.save_report(f"bao-cao-nam-{today.year}.csv",
+                        reports.tasks_to_csv(yearly["tasks"], include_date=True).encode("utf-8-sig"))
 
 
 def seed_if_empty() -> bool:
     return seed(reset=False)
+
+
+# ---------------------------------------------------------------------------
+# Kế hoạch mẫu + gán công việc vào kế hoạch (cho Gantt)
+# ---------------------------------------------------------------------------
+
+PLAN_THEMES = [
+    ("Chiến dịch marketing cuối năm", "Truyền thông, nội dung, khuyến mãi dịp cuối năm", "#f97316",
+     ["fanpage", "banner", "chiến dịch", "nội dung", "website", "khuyến mãi"], "Marketing"),
+    ("Nâng cấp & bảo trì hệ thống", "Bảo mật, sao lưu, sửa lỗi, tối ưu hiệu năng", "#2563eb",
+     ["bảo mật", "sao lưu", "hệ thống", "kiểm thử", "sửa lỗi", "truy vấn", "đăng nhập"], "Kỹ thuật"),
+    ("Đào tạo & chuẩn hóa quy trình", "Đào tạo nhân sự, tài liệu, lưu trữ hồ sơ", "#16a34a",
+     ["đào tạo", "tài liệu", "quy trình", "hồ sơ"], "Trưởng nhóm"),
+    ("Kế hoạch kinh doanh Q4", "Báo giá, công nợ, chăm sóc khách hàng, đối tác", "#7c3aed",
+     ["báo giá", "công nợ", "khách hàng", "bán hàng", "đối tác", "kho"], "kinh doanh"),
+]
+
+
+def seed_plans_if_empty() -> bool:
+    init_db()
+    with db() as conn:
+        if conn.execute("SELECT COUNT(*) AS c FROM plans").fetchone()["c"] > 0:
+            return False
+        members = [dict(r) for r in conn.execute("SELECT * FROM members")]
+        if not members:
+            return False
+        today = date.today()
+        first_cur = today.replace(day=1)
+        ranges = [
+            (first_cur - timedelta(days=16), first_cur + timedelta(days=19)),
+            (first_cur, first_cur + timedelta(days=30)),
+            (first_cur - timedelta(days=30), first_cur - timedelta(days=1)),
+            (first_cur - timedelta(days=60), first_cur + timedelta(days=30)),
+        ]
+        for (name, desc, color, kws, orole), (start, end) in zip(PLAN_THEMES, ranges):
+            owner = next((m for m in members if orole.lower() in (m["role"] or "").lower()), members[0])
+            cur = conn.execute(
+                "INSERT INTO plans(name, description, owner_id, start_date, end_date, color) VALUES (?, ?, ?, ?, ?, ?)",
+                (name, desc, owner["id"], start.isoformat(), end.isoformat(), color),
+            )
+            pid = cur.lastrowid
+            for t in conn.execute("SELECT id, title FROM tasks WHERE plan_id IS NULL").fetchall():
+                if any(kw in t["title"].lower() for kw in kws):
+                    conn.execute("UPDATE tasks SET plan_id = ? WHERE id = ?", (pid, t["id"]))
+    return True
 
 
 if __name__ == "__main__":

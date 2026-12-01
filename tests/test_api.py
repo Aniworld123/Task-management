@@ -29,6 +29,10 @@ M = "2030-06"      # tháng cô lập cho test báo cáo tháng
 @pytest.fixture(scope="module")
 def client():
     with TestClient(app) as c:
+        # Tài khoản đầu tiên tự thành admin và được đăng nhập luôn (cookie)
+        r = c.post("/api/auth/register",
+                   json={"username": "admin", "password": "secret123", "display_name": "Quản trị"})
+        assert r.status_code == 201 and r.json()["role"] == "admin"
         yield c
 
 
@@ -238,3 +242,118 @@ def test_import_invalid_rejected_and_data_intact(client):
     bad = {"members": [], "tasks": [{"title": "x", "work_date": "không-hợp-lệ"}]}
     assert client.post("/api/data/import", json=bad).status_code == 400
     assert client.get("/api/storage").json()["tasks"] > 0  # không bị xóa khi import lỗi
+
+
+# ===== v2.0: Tài khoản, Kế hoạch, Báo cáo năm, Folder con =====
+
+
+def test_auth_required():
+    with TestClient(app) as c:  # client mới, chưa đăng nhập
+        assert c.get("/api/tasks").status_code == 401
+        assert c.get("/api/reports/daily?date=2030-05-15").status_code == 401
+        assert c.get("/api/auth/me").status_code == 401
+        assert c.get("/").status_code == 200  # trang đăng nhập vẫn mở
+
+
+def test_me(client):
+    me = client.get("/api/auth/me").json()
+    assert me["username"] == "admin" and me["role"] == "admin"
+
+
+def test_account_lifecycle():
+    with TestClient(app) as c:
+        assert c.post("/api/auth/login", json={"username": "admin", "password": "secret123"}).status_code == 200
+        r = c.post("/api/users", json={"username": "nhanvien", "password": "matkhau1",
+                                       "display_name": "Nhân viên", "role": "member"})
+        assert r.status_code == 201
+        assert any(u["username"] == "nhanvien" for u in c.get("/api/users").json())
+        uid = next(u["id"] for u in c.get("/api/users").json() if u["username"] == "nhanvien")
+        assert c.put(f"/api/users/{uid}/role", json={"role": "admin"}).status_code == 200
+        assert c.put(f"/api/users/{uid}/role", json={"role": "member"}).status_code == 200
+    with TestClient(app) as c2:
+        assert c2.post("/api/auth/login", json={"username": "nhanvien", "password": "sai"}).status_code == 401
+        assert c2.post("/api/auth/login", json={"username": "nhanvien", "password": "matkhau1"}).status_code == 200
+        assert c2.get("/api/auth/me").json()["role"] == "member"
+        assert c2.get("/api/users").status_code == 403  # member không quản trị được
+        assert c2.post("/api/tasks", json={"title": "Việc nhân viên", "work_date": "2030-09-01"}).status_code == 201
+        # đổi mật khẩu
+        assert c2.post("/api/auth/password", json={"old_password": "matkhau1", "new_password": "matkhau2"}).status_code == 200
+        assert c2.post("/api/auth/logout").status_code == 200
+        assert c2.get("/api/auth/me").status_code == 401
+        assert c2.post("/api/auth/login", json={"username": "nhanvien", "password": "matkhau2"}).status_code == 200
+
+
+def test_plans_crud_and_task_link(client, member_id):
+    p = client.post("/api/plans", json={"name": "Kế hoạch test", "owner_id": member_id,
+                                        "start_date": "2030-05-01", "end_date": "2030-05-31",
+                                        "color": "#f97316"}).json()
+    assert p["progress"] == 0.0 and p["owner_name"] == "Nguyễn Test"
+    t = client.post("/api/tasks", json={"title": "Việc thuộc kế hoạch", "work_date": "2030-05-10",
+                                        "plan_id": p["id"], "member_id": member_id, "status": "hoan_thanh"}).json()
+    assert t["plan_name"] == "Kế hoạch test"
+    p2 = client.get(f"/api/plans/{p['id']}").json()
+    assert p2["total_tasks"] == 1 and p2["done_tasks"] == 1 and p2["progress"] == 100.0
+    assert client.post("/api/plans", json={"name": "X", "start_date": "2030-05-31",
+                                           "end_date": "2030-05-01"}).status_code == 400
+    assert client.put(f"/api/plans/{p['id']}", json={"name": "Kế hoạch đổi tên"}).json()["name"] == "Kế hoạch đổi tên"
+    assert client.delete(f"/api/plans/{p['id']}").status_code == 200
+    assert client.get(f"/api/tasks/{t['id']}").json()["plan_id"] is None
+
+
+def test_yearly_report(client, member_id):
+    client.post("/api/tasks", json={"title": "Việc năm", "work_date": "2031-03-15",
+                                    "member_id": member_id, "status": "hoan_thanh"})
+    rep = client.get("/api/reports/yearly?year=2031").json()
+    assert rep["year_label"] == "Năm 2031" and len(rep["by_month"]) == 12
+    assert rep["by_month"][2]["total"] == 1 and rep["summary"]["total"] == 1
+    r = client.get("/api/reports/yearly.xlsx?year=2031")
+    assert r.status_code == 200
+    wb = load_workbook(io.BytesIO(r.content))
+    assert wb.sheetnames == ["Tổng quan", "Theo nhân sự", "Theo tháng", "Chi tiết công việc"]
+    assert len(wb["Theo tháng"]._charts) == 1
+    assert client.get("/api/reports/yearly?year=203").status_code == 400
+
+
+def test_archive_yearly_and_subfolders(client):
+    r = client.post("/api/reports/archive", json={"kind": "nam", "period": "2031", "format": "xlsx"})
+    assert r.status_code == 201
+    info = r.json()
+    assert info["kind"] == "nam" and info["folder"] == "nam"
+    files = client.get("/api/reports/archive").json()["files"]
+    assert any(f["name"] == "bao-cao-nam-2031.xlsx" and f["folder"] == "nam" for f in files)
+    assert client.get(info["url"]).status_code == 200
+    assert client.delete(f"/api/reports/archive/{info['name']}").status_code == 200
+    assert client.post("/api/reports/archive", json={"kind": "nam", "period": "20x1"}).status_code == 400
+
+
+def test_json_roundtrip_with_plans(client, member_id):
+    p = client.post("/api/plans", json={"name": "KH roundtrip", "start_date": "2031-01-01",
+                                        "end_date": "2031-01-31"}).json()
+    client.post("/api/tasks", json={"title": "Việc roundtrip", "work_date": "2031-01-15", "plan_id": p["id"]})
+    data = client.get("/api/data/export").json()
+    assert data["version"] == 2 and len(data["plans"]) >= 1
+    before = client.get("/api/storage").json()
+    r = client.post("/api/data/import", json=data).json()
+    assert r["plans"] == before["plans"] and r["tasks"] == before["tasks"]
+
+
+def test_migration_adds_plan_id_to_old_db(tmp_path):
+    """DB cũ (tasks chưa có plan_id) phải được nâng cấp mà không mất dữ liệu."""
+    import sqlite3
+    from app.database import _migrate
+    conn = sqlite3.connect(tmp_path / "old.db")
+    conn.row_factory = sqlite3.Row
+    conn.executescript("""
+        CREATE TABLE members (id INTEGER PRIMARY KEY, name TEXT);
+        CREATE TABLE plans (id INTEGER PRIMARY KEY, name TEXT, start_date TEXT, end_date TEXT);
+        CREATE TABLE tasks (id INTEGER PRIMARY KEY, title TEXT, work_date TEXT,
+                            status TEXT DEFAULT 'chua_lam', priority TEXT DEFAULT 'trung_binh');
+        INSERT INTO tasks(title, work_date) VALUES ('việc cũ', '2026-01-01');
+    """)
+    conn.commit()
+    _migrate(conn)
+    conn.commit()
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(tasks)")}
+    assert "plan_id" in cols
+    assert conn.execute("SELECT title FROM tasks").fetchone()["title"] == "việc cũ"
+    conn.close()

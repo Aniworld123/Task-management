@@ -16,8 +16,10 @@ STATUS_LABELS = {"chua_lam": "Chưa làm", "dang_lam": "Đang làm", "hoan_thanh
 PRIORITY_LABELS = {"thap": "Thấp", "trung_binh": "Trung bình", "cao": "Cao"}
 
 BASE_SELECT = (
-    "SELECT t.*, m.name AS member_name, m.color AS member_color "
-    "FROM tasks t LEFT JOIN members m ON m.id = t.member_id"
+    "SELECT t.*, m.name AS member_name, m.color AS member_color, "
+    "p.name AS plan_name, p.color AS plan_color "
+    "FROM tasks t LEFT JOIN members m ON m.id = t.member_id "
+    "LEFT JOIN plans p ON p.id = t.plan_id"
 )
 ORDER_BY = (
     " ORDER BY t.work_date, CASE t.priority "
@@ -137,6 +139,41 @@ def build_monthly_report(conn, month_str: str) -> dict:
         "summary": summarize(tasks),
         "by_member": group_by_member(tasks),
         "by_day": by_day,
+        "by_priority": by_priority,
+        "tasks": tasks,
+    }
+
+
+def build_yearly_report(conn, year_str: str) -> dict:
+    year = int(year_str)
+    start, end = f"{year_str}-01-01", f"{year_str}-12-31"
+    tasks = fetch_tasks_range(conn, start, end)
+
+    by_month = []
+    for mo in range(1, 13):
+        prefix = f"{year_str}-{mo:02d}"
+        mt = [t for t in tasks if t["work_date"].startswith(prefix)]
+        by_month.append({
+            "month": mo, "label": f"T{mo}", "total": len(mt),
+            "hoan_thanh": sum(1 for t in mt if t["status"] == "hoan_thanh"),
+        })
+
+    by_priority = []
+    for p in ("cao", "trung_binh", "thap"):
+        pt = [t for t in tasks if t["priority"] == p]
+        by_priority.append({
+            "priority": p, "label": PRIORITY_LABELS[p], "total": len(pt),
+            "hoan_thanh": sum(1 for t in pt if t["status"] == "hoan_thanh"),
+        })
+
+    return {
+        "loai": "nam",
+        "year": year_str,
+        "year_label": f"Năm {year}",
+        "generated_at": datetime.now().strftime("%d/%m/%Y %H:%M"),
+        "summary": summarize(tasks),
+        "by_member": group_by_member(tasks),
+        "by_month": by_month,
         "by_priority": by_priority,
         "tasks": tasks,
     }
@@ -360,6 +397,64 @@ def monthly_to_xlsx(rep: dict) -> io.BytesIO:
     ws3.add_chart(chart, "E4")
 
     _detail_sheet(wb, rep["tasks"], include_date=True, title=f"CHI TIẾT CÔNG VIỆC {rep['month_label'].upper()}")
+
+    bio = io.BytesIO()
+    wb.save(bio)
+    bio.seek(0)
+    return bio
+
+
+def yearly_to_xlsx(rep: dict) -> io.BytesIO:
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Tổng quan"
+    s = rep["summary"]
+
+    _title(ws, f"BÁO CÁO CÔNG VIỆC {rep['year_label'].upper()}", 7)
+    _meta(ws, 2, f"Xuất lúc {rep['generated_at']} • Tổng hợp từ dữ liệu công việc thực tế", 7)
+
+    next_row = _table(ws, 4, ["Chỉ số", "Giá trị"], _summary_rows(s), [30, 14, 13, 12, 12, 11, 11])
+    _fmt_rate(ws, 9, 9, 2)
+
+    _section(ws, next_row, "THEO ĐỘ ƯU TIÊN", 7)
+    prio_rows = [
+        [p["label"], p["total"], p["hoan_thanh"], round(p["hoan_thanh"] / p["total"] * 100, 1) if p["total"] else 0.0]
+        for p in rep["by_priority"]
+    ]
+    start = next_row + 1
+    _table(ws, start, ["Độ ưu tiên", "Tổng việc", "Hoàn thành", "Tỷ lệ %"], prio_rows)
+    _fmt_rate(ws, start + 1, start + len(prio_rows), 4)
+
+    ws2 = wb.create_sheet("Theo nhân sự")
+    _title(ws2, f"KẾT QUẢ THEO NHÂN SỰ — {rep['year_label'].upper()}", 7)
+    _meta(ws2, 2, f"Xuất lúc {rep['generated_at']}", 7)
+    _table(ws2, 4, MEMBER_HEADERS, _member_rows(rep["by_member"]), MEMBER_WIDTHS)
+    _fmt_rate(ws2, 5, 4 + len(rep["by_member"]), 7)
+
+    ws3 = wb.create_sheet("Theo tháng")
+    _title(ws3, f"CÔNG VIỆC THEO THÁNG — {rep['year_label'].upper()}", 3)
+    _meta(ws3, 2, f"Xuất lúc {rep['generated_at']}", 3)
+    month_rows = [[m["label"], m["total"], m["hoan_thanh"]] for m in rep["by_month"]]
+    header_row = 4
+    _table(ws3, header_row, ["Tháng", "Tổng việc", "Hoàn thành"], month_rows, [10, 12, 13])
+
+    chart = BarChart()
+    chart.type = "col"
+    chart.title = "Tổng việc vs Hoàn thành theo tháng"
+    chart.y_axis.title = "Số công việc"
+    chart.x_axis.title = "Tháng trong năm"
+    chart.height = 9
+    chart.width = 24
+    data = Reference(ws3, min_col=2, max_col=3, min_row=header_row, max_row=header_row + len(month_rows))
+    cats = Reference(ws3, min_col=1, min_row=header_row + 1, max_row=header_row + len(month_rows))
+    chart.add_data(data, titles_from_data=True)
+    chart.set_categories(cats)
+    if len(chart.series) >= 2:
+        chart.series[0].graphicalProperties.solidFill = "93C5FD"
+        chart.series[1].graphicalProperties.solidFill = "FB923C"
+    ws3.add_chart(chart, "E4")
+
+    _detail_sheet(wb, rep["tasks"], include_date=True, title=f"CHI TIẾT CÔNG VIỆC {rep['year_label'].upper()}")
 
     bio = io.BytesIO()
     wb.save(bio)
