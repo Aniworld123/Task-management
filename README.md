@@ -20,6 +20,16 @@ Giao diện **hi-tech dark neon + hiệu ứng 3D**, tiếng Việt, chạy nh�
 | **🧊 Hiệu ứng 3D** | Thẻ **nghiêng 3D theo chuột** (tilt + glare), ô lịch **nổi 3D** khi hover, **biểu đồ cột 3D** kéo-để-xoay, nền sao 3D; tự tắt animation khi máy bật *reduced motion* |
 | **Dữ liệu mẫu** | Lần chạy đầu tự sinh ~180 việc (tháng trước + tháng này) cho 5 nhân sự **và 5 file báo cáo vào kho** → mở app là có đủ link |
 
+## 🖼️ Giao diện
+
+| Lịch phân công tháng | Báo cáo tháng — biểu đồ 3D |
+|---|---|
+| ![Lịch tháng](docs/screenshot-lich-thang.png) | ![Biểu đồ 3D](docs/screenshot-bao-cao-3d.png) |
+
+| Kho báo cáo (folder + link tải) | Lưu trữ dữ liệu (backup / JSON) |
+|---|---|
+| ![Kho báo cáo](docs/screenshot-kho-bao-cao.png) | ![Lưu trữ](docs/screenshot-luu-tru.png) |
+
 ## 🚀 Chạy nhanh
 
 Yêu cầu: **Python 3.10+**

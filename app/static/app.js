@@ -582,7 +582,7 @@ async function renderStorage() {
 
   return `
     <div class="toolbar">
-      <span class="badge indigo">SQLite • WAL-safe backup</span>
+      <span class="badge indigo">SQLite • Backup an toàn</span>
       <div class="spacer"></div>
       <button class="btn" data-action="refresh" title="Làm mới">⟳ Làm mới</button>
       <button class="btn primary" data-action="backup-create">＋ Tạo bản sao lưu</button>
