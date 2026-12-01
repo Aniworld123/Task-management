@@ -14,8 +14,10 @@ from fastapi.staticfiles import StaticFiles
 
 from . import reports
 from . import seed as seed_module
+from . import storage
 from .database import db, init_db
 from .models import MemberIn, MemberPatch, TaskIn, TaskPatch
+from .storage_api import router as storage_router
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -26,13 +28,15 @@ XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    storage.ensure_dirs()
     if os.environ.get("QLCV_SEED", "1") != "0":
         seed_module.seed_if_empty()
     yield
 
 
-app = FastAPI(title="Quản lý công việc hằng ngày", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Quản lý công việc hằng ngày", version="1.1.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+app.include_router(storage_router)
 
 
 def check_date(value: str) -> str:
@@ -247,15 +251,26 @@ def monthly_report(month: str = Query(...)):
         return reports.build_monthly_report(conn, month)
 
 
+def _export_response(content: bytes, filename: str, mime: str) -> Response:
+    """Trả file tải về, đồng thời tự lưu một bản vào kho báo cáo (data/reports)."""
+    try:
+        storage.save_report(filename, content)
+    except OSError:
+        pass  # kho lỗi ghi đĩa thì vẫn cho tải báo cáo bình thường
+    return Response(
+        content,
+        media_type=mime,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 @app.get("/api/reports/daily.xlsx")
 def daily_xlsx(date_: str = Query(..., alias="date")):
     check_date(date_)
     with db() as conn:
         rep = reports.build_daily_report(conn, date_)
-    return Response(
-        reports.daily_to_xlsx(rep).getvalue(),
-        media_type=XLSX_MIME,
-        headers={"Content-Disposition": f'attachment; filename="bao-cao-ngay-{date_}.xlsx"'},
+    return _export_response(
+        reports.daily_to_xlsx(rep).getvalue(), f"bao-cao-ngay-{date_}.xlsx", XLSX_MIME
     )
 
 
@@ -264,10 +279,8 @@ def monthly_xlsx(month: str = Query(...)):
     check_month(month)
     with db() as conn:
         rep = reports.build_monthly_report(conn, month)
-    return Response(
-        reports.monthly_to_xlsx(rep).getvalue(),
-        media_type=XLSX_MIME,
-        headers={"Content-Disposition": f'attachment; filename="bao-cao-thang-{month}.xlsx"'},
+    return _export_response(
+        reports.monthly_to_xlsx(rep).getvalue(), f"bao-cao-thang-{month}.xlsx", XLSX_MIME
     )
 
 
@@ -276,10 +289,9 @@ def daily_csv(date_: str = Query(..., alias="date")):
     check_date(date_)
     with db() as conn:
         rep = reports.build_daily_report(conn, date_)
-    return Response(
+    return _export_response(
         reports.tasks_to_csv(rep["tasks"], include_date=False).encode("utf-8-sig"),
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="bao-cao-ngay-{date_}.csv"'},
+        f"bao-cao-ngay-{date_}.csv", "text/csv; charset=utf-8",
     )
 
 
@@ -288,8 +300,7 @@ def monthly_csv(month: str = Query(...)):
     check_month(month)
     with db() as conn:
         rep = reports.build_monthly_report(conn, month)
-    return Response(
+    return _export_response(
         reports.tasks_to_csv(rep["tasks"], include_date=True).encode("utf-8-sig"),
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="bao-cao-thang-{month}.csv"'},
+        f"bao-cao-thang-{month}.csv", "text/csv; charset=utf-8",
     )

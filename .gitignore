@@ -7,9 +7,11 @@ venv/
 .mypy_cache/
 .ruff_cache/
 
-# Database (tự tạo + seed khi chạy lần đầu)
+# Database & lưu trữ (tự tạo + seed khi chạy lần đầu)
 data/*.db
 data/*.db-journal
+data/backups/
+data/reports/
 
 # Hệ điều hành / IDE
 .DS_Store

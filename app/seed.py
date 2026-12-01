@@ -126,7 +126,29 @@ def seed(reset: bool = False) -> bool:
                     ),
                 )
             d += timedelta(days=1)
+
+    _export_demo_reports()
     return True
+
+
+def _export_demo_reports() -> None:
+    """Sinh sẵn báo cáo mẫu vào kho (data/reports) để Kho báo cáo có link tải ngay."""
+    from . import reports, storage
+
+    today = date.today()
+    month = today.strftime("%Y-%m")
+    prev = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+    with db() as conn:
+        daily = reports.build_daily_report(conn, today.isoformat())
+        monthly = reports.build_monthly_report(conn, month)
+        prev_monthly = reports.build_monthly_report(conn, prev)
+    storage.save_report(f"bao-cao-ngay-{today.isoformat()}.xlsx", reports.daily_to_xlsx(daily).getvalue())
+    storage.save_report(f"bao-cao-ngay-{today.isoformat()}.csv",
+                        reports.tasks_to_csv(daily["tasks"], include_date=False).encode("utf-8-sig"))
+    storage.save_report(f"bao-cao-thang-{month}.xlsx", reports.monthly_to_xlsx(monthly).getvalue())
+    storage.save_report(f"bao-cao-thang-{month}.csv",
+                        reports.tasks_to_csv(monthly["tasks"], include_date=True).encode("utf-8-sig"))
+    storage.save_report(f"bao-cao-thang-{prev}.xlsx", reports.monthly_to_xlsx(prev_monthly).getvalue())
 
 
 def seed_if_empty() -> bool:

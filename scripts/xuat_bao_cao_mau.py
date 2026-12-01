@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app import reports  # noqa: E402
+from app import reports, storage  # noqa: E402
 from app.database import db, init_db  # noqa: E402
 from app.seed import seed_if_empty  # noqa: E402
 
@@ -36,7 +36,8 @@ def main() -> None:
     }
     for name, content in files.items():
         (out / name).write_bytes(content)
-        print(f"✓ examples/{name}")
+        storage.save_report(name, content)  # đồng thời lưu vào kho báo cáo (data/reports)
+        print(f"✓ examples/{name}  +  data/reports/{name}")
 
     print(
         f"\nNgày {daily['date_label']}: {daily['summary']['total']} việc, "

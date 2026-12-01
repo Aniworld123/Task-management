@@ -1,4 +1,4 @@
-/* Quản lý công việc — frontend thuần JS, không dependency */
+/* Quản lý công việc — HI-TECH 3D CONSOLE (frontend thuần JS, không dependency) */
 "use strict";
 
 /* ===== Hằng số & trạng thái ===== */
@@ -12,13 +12,16 @@ const PRIORITY = {
   trung_binh: { label: "Trung bình" },
   thap: { label: "Thấp" },
 };
-const COLORS = ["#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6", "#ef4444", "#14b8a6"];
+const COLORS = ["#22d3ee", "#a78bfa", "#34d399", "#fbbf24", "#fb7185", "#38bdf8", "#f472b6", "#4ade80"];
 const VIEWS = {
   ngay: { title: "Công việc hằng ngày", sub: "Theo dõi và cập nhật tiến độ công việc trong ngày" },
   thang: { title: "Phân công công việc trong tháng", sub: "Giao việc theo ngày, cân đối khối lượng giữa các nhân sự" },
-  baocao: { title: "Báo cáo", sub: "Báo cáo ngày & tháng tổng hợp từ dữ liệu — xuất Excel / CSV" },
+  baocao: { title: "Báo cáo", sub: "Báo cáo ngày & tháng tổng hợp từ dữ liệu — xuất Excel / CSV, tự lưu vào kho" },
+  kho: { title: "Kho báo cáo", sub: "Folder lưu file báo cáo — mỗi file một link tải trực tiếp" },
+  luutru: { title: "Lưu trữ dữ liệu", sub: "Sao lưu, khôi phục SQLite và xuất / nhập toàn bộ dữ liệu JSON" },
   nhansu: { title: "Nhân sự", sub: "Thành viên nhóm và khối lượng công việc trong tháng" },
 };
+const REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const state = {
   view: "ngay",
@@ -27,6 +30,8 @@ const state = {
   reportTab: "ngay",
   reportDate: null,
   reportMonth: null,
+  vaultFilter: "all",
+  chartRot: { rx: 56, rz: -32 },
   filters: { dailyMember: "", dailyStatus: "", monthMember: "" },
 };
 let members = [];
@@ -37,10 +42,7 @@ let pendingConfirm = null;
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-function localToday() {
-  const d = new Date();
-  return isoOf(d);
-}
+function localToday() { return isoOf(new Date()); }
 function isoOf(d) {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
@@ -61,6 +63,28 @@ function fmtDateVN(iso) {
 function monthLabel(ym) {
   const [y, m] = ym.split("-");
   return `Tháng ${Number(m)}/${y}`;
+}
+function fmtSize(b) {
+  if (b < 1024) return b + " B";
+  if (b < 1024 * 1024) return (b / 1024).toFixed(1) + " KB";
+  return (b / 1024 / 1024).toFixed(2) + " MB";
+}
+function fmtDateTime(iso) {
+  if (!iso) return "—";
+  const [d, t] = iso.split("T");
+  return fmtDateVN(d) + (t ? " " + t.slice(0, 5) : "");
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (_) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (__) { /* bỏ qua */ }
+    ta.remove();
+    return ok;
+  }
 }
 
 async function api(path, opts = {}) {
@@ -85,6 +109,135 @@ function toast(msg, type = "ok") {
   setTimeout(() => el.remove(), 3200);
 }
 
+/* ===== Nền hạt 3D (warp starfield, parallax theo chuột) ===== */
+function initBackground() {
+  const canvas = $("#bg-canvas");
+  if (!canvas || !canvas.getContext) return;
+  const ctx = canvas.getContext("2d");
+  const DPR = Math.min(2, window.devicePixelRatio || 1);
+  const FOV = 420, N = 150;
+  let W = 0, H = 0;
+  const mouse = { x: .5, y: .5 };
+  const spawn = (z) => ({
+    x: (Math.random() - .5) * 1700,
+    y: (Math.random() - .5) * 1100,
+    z: z ?? (20 + Math.random() * 1180),
+    c: Math.random() < .68 ? "34,211,238" : "167,139,250",
+    s: .6 + Math.random() * 1.7,
+    tw: 1 + Math.random() * 3,
+  });
+  const pts = Array.from({ length: N }, () => spawn());
+  function resize() {
+    W = canvas.width = Math.floor(innerWidth * DPR);
+    H = canvas.height = Math.floor(innerHeight * DPR);
+    canvas.style.width = innerWidth + "px";
+    canvas.style.height = innerHeight + "px";
+  }
+  addEventListener("resize", resize);
+  addEventListener("mousemove", (e) => { mouse.x = e.clientX / innerWidth; mouse.y = e.clientY / innerHeight; });
+  resize();
+  let t = 0;
+  (function frame() {
+    t += .016;
+    ctx.clearRect(0, 0, W, H);
+    const cx = W / 2 + (mouse.x - .5) * 70 * DPR;
+    const cy = H / 2 + (mouse.y - .5) * 46 * DPR;
+    for (const p of pts) {
+      if (!REDUCED) {
+        p.z -= 1.5;
+        if (p.z < 20) Object.assign(p, spawn(1200));
+      }
+      const k = FOV / p.z;
+      const sx = cx + p.x * k * DPR, sy = cy + p.y * k * DPR;
+      if (sx < -20 || sx > W + 20 || sy < -20 || sy > H + 20) continue;
+      const depth = 1 - p.z / 1200;
+      const a = Math.max(0, Math.min(.7, depth * .8)) * (.7 + .3 * Math.sin(t * p.tw));
+      const r = Math.max(.4, p.s * k * DPR * 1.15);
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, 6.2832);
+      ctx.fillStyle = `rgba(${p.c},${a.toFixed(3)})`;
+      ctx.fill();
+    }
+    requestAnimationFrame(frame);
+  })();
+}
+
+/* ===== Hiệu ứng nghiêng 3D cho thẻ .tilt ===== */
+let tiltEl = null;
+function applyTilt(el, e) {
+  const r = el.getBoundingClientRect();
+  const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+  const rx = (py - .5) * -8, ry = (px - .5) * 10;
+  el.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateZ(6px)`;
+  el.style.setProperty("--mx", (px * 100).toFixed(1) + "%");
+  el.style.setProperty("--my", (py * 100).toFixed(1) + "%");
+}
+function resetTilt(el) { el.style.transform = ""; }
+document.addEventListener("mousemove", (e) => {
+  if (REDUCED) return;
+  const el = e.target.closest ? e.target.closest(".tilt") : null;
+  if (tiltEl && tiltEl !== el) { resetTilt(tiltEl); tiltEl = null; }
+  if (el) { tiltEl = el; applyTilt(el, e); }
+});
+document.addEventListener("mouseleave", () => { if (tiltEl) { resetTilt(tiltEl); tiltEl = null; } });
+
+/* ===== Biểu đồ cột 3D (CSS cuboid) + kéo để xoay ===== */
+function cuboid(h, cls, title) {
+  if (h < 1) return `<div class="bar3d ${cls}" style="--h:0px"></div>`;
+  return `<div class="bar3d ${cls}" style="--h:${h.toFixed(1)}px" title="${esc(title)}">
+    <i class="f-top"></i><i class="f-front"></i><i class="f-back"></i><i class="f-left"></i><i class="f-right"></i>
+  </div>`;
+}
+function chart3dHtml(byDay) {
+  const max = Math.max(1, ...byDay.map((d) => d.total));
+  const days = byDay.length;
+  const target = Math.min(720, Math.max(300, innerWidth - 160));
+  const scale = Math.min(1, target / (days * 28));
+  const bars = byDay.map((d) => {
+    const hT = d.total / max * 120;
+    const hD = d.hoan_thanh / max * 120;
+    return `<div class="day3d">
+      ${cuboid(hT, "bar-total", `Ngày ${d.day}: ${d.total} việc`)}
+      ${cuboid(hD, "bar-done", `Ngày ${d.day}: ${d.hoan_thanh} hoàn thành`)}
+      <span class="day3d-label">${d.day}</span>
+    </div>`;
+  }).join("");
+  return `<div class="chart3d-scene" id="chart3d-scene">
+    <div class="chart3d-float">
+      <div class="chart3d" id="chart3d" style="--s:${scale.toFixed(3)};--rx:${state.chartRot.rx}deg;--rz:${state.chartRot.rz}deg">
+        <div class="chart3d-floor"></div>
+        <div class="chart3d-row">${bars}</div>
+      </div>
+    </div>
+    <div class="chart3d-hint">🖱️ KÉO ĐỂ XOAY BIỂU ĐỒ 3D</div>
+  </div>`;
+}
+let drag3d = null;
+document.addEventListener("pointerdown", (e) => {
+  const sc = e.target.closest && e.target.closest("#chart3d-scene");
+  if (!sc) return;
+  e.preventDefault();
+  drag3d = { x: e.clientX, y: e.clientY, rx: state.chartRot.rx, rz: state.chartRot.rz };
+  sc.classList.add("grabbing");
+});
+document.addEventListener("pointermove", (e) => {
+  if (!drag3d) return;
+  state.chartRot.rz = Math.max(-75, Math.min(35, drag3d.rz + (e.clientX - drag3d.x) * .3));
+  state.chartRot.rx = Math.max(18, Math.min(82, drag3d.rx - (e.clientY - drag3d.y) * .3));
+  const el = $("#chart3d");
+  if (el) {
+    el.style.setProperty("--rx", state.chartRot.rx + "deg");
+    el.style.setProperty("--rz", state.chartRot.rz + "deg");
+  }
+});
+function endDrag3d() {
+  drag3d = null;
+  const sc = $("#chart3d-scene");
+  if (sc) sc.classList.remove("grabbing");
+}
+document.addEventListener("pointerup", endDrag3d);
+document.addEventListener("pointercancel", endDrag3d);
+
 /* ===== Modal ===== */
 function openModal(html, wide = false) {
   const root = $("#modal-root");
@@ -93,17 +246,15 @@ function openModal(html, wide = false) {
     if (e.target.classList.contains("overlay")) closeModal();
   });
 }
-function closeModal() {
-  $("#modal-root").innerHTML = "";
-}
-function showConfirm(message, onYes) {
+function closeModal() { $("#modal-root").innerHTML = ""; }
+function showConfirm(message, onYes, label = "Xóa") {
   pendingConfirm = onYes;
   openModal(`
     <h3>Xác nhận</h3>
     <p class="confirm-text">${esc(message)}</p>
     <div class="modal-actions">
       <button class="btn" data-action="close-modal">Hủy</button>
-      <button class="btn danger-solid" data-action="confirm-yes">Xóa</button>
+      <button class="btn danger-solid" data-action="confirm-yes">${esc(label)}</button>
     </div>`);
 }
 document.addEventListener("keydown", (e) => {
@@ -120,9 +271,9 @@ function statCards(s) {
     ["Quá hạn", s.qua_han, "red"],
   ];
   const cards = items.map(([lbl, num, cls]) =>
-    `<div class="card stat ${cls}"><div class="lbl">${lbl}</div><div class="num">${num}</div></div>`).join("");
+    `<div class="card stat tilt ${cls}"><div class="lbl">${lbl}</div><div class="num">${num}</div></div>`).join("");
   return `<div class="stats">${cards}
-    <div class="card stat rate"><div class="lbl">Tỷ lệ hoàn thành</div><div class="num">${s.ty_le}%</div>
+    <div class="card stat rate tilt"><div class="lbl">Tỷ lệ hoàn thành</div><div class="num">${s.ty_le}%</div>
       <div class="progress"><span style="width:${Math.min(100, s.ty_le)}%"></span></div></div>
   </div>`;
 }
@@ -140,8 +291,8 @@ function taskTable(tasks, showDate) {
   const rows = tasks.map((t) => `
     <tr>
       <td><div class="task-title">${esc(t.title)}</div>${t.description ? `<div class="task-desc">${esc(t.description)}</div>` : ""}</td>
-      ${showDate ? `<td>${fmtDateVN(t.work_date)}</td>` : ""}
-      <td><span class="who"><span class="dot" style="background:${t.member_color}"></span>${esc(t.member_name)}</span></td>
+      ${showDate ? `<td class="mono">${fmtDateVN(t.work_date)}</td>` : ""}
+      <td><span class="who"><span class="dot" style="background:${t.member_color};color:${t.member_color}"></span>${esc(t.member_name)}</span></td>
       <td><span class="badge prio-${t.priority}">${PRIORITY[t.priority].label}</span></td>
       <td>${statusSelect(t)}</td>
       <td>${t.overdue ? `<span class="badge red">Quá hạn</span>` : ""}</td>
@@ -162,11 +313,11 @@ function memberTable(byMember) {
   if (!byMember.length) return `<div class="empty">Chưa có dữ liệu công việc.</div>`;
   const rows = byMember.map((g) => `
     <tr>
-      <td><span class="who"><span class="dot" style="background:${g.color}"></span><b>${esc(g.name)}</b></span></td>
-      <td>${g.total}</td>
-      <td>${g.hoan_thanh}</td>
-      <td>${g.dang_lam}</td>
-      <td>${g.chua_lam}</td>
+      <td><span class="who"><span class="dot" style="background:${g.color};color:${g.color}"></span><b>${esc(g.name)}</b></span></td>
+      <td class="mono">${g.total}</td>
+      <td class="mono">${g.hoan_thanh}</td>
+      <td class="mono">${g.dang_lam}</td>
+      <td class="mono">${g.chua_lam}</td>
       <td>${g.qua_han ? `<span class="badge red">${g.qua_han}</span>` : "0"}</td>
       <td><div class="rate-cell"><div class="progress"><span style="width:${Math.min(100, g.ty_le)}%"></span></div><b>${g.ty_le}%</b></div></td>
     </tr>`).join("");
@@ -195,6 +346,10 @@ function filterTasks(tasks, memberVal, statusVal) {
   if (statusVal) out = out.filter((t) => t.status === statusVal);
   return out;
 }
+function vaultNote() {
+  return `<div class="folder-line">📁 File xuất ra được <b>tự động lưu vào kho</b> (data/reports) —
+    <button class="linklike" data-action="nav" data-view="kho">mở Kho báo cáo ↗</button></div>`;
+}
 
 /* ===== View: Công việc hằng ngày ===== */
 async function renderDaily() {
@@ -213,8 +368,8 @@ async function renderDaily() {
       <div class="spacer"></div>
       ${memberFilterSelect("daily-member", f.dailyMember)}
       ${statusFilterSelect("daily-status", f.dailyStatus)}
-      <a class="btn" href="/api/reports/daily.xlsx?date=${state.date}" download>⬇ Excel ngày</a>
-      <a class="btn" href="/api/reports/daily.csv?date=${state.date}" download>⬇ CSV</a>
+      <a class="btn" href="/api/reports/daily.xlsx?date=${state.date}" download title="Tải về + tự lưu vào Kho báo cáo">⬇ Excel ngày</a>
+      <a class="btn" href="/api/reports/daily.csv?date=${state.date}" download title="Tải về + tự lưu vào Kho báo cáo">⬇ CSV</a>
     </div>
     ${statCards(rep.summary)}
     <div class="sec-title">Danh sách công việc ngày ${rep.date_label} (${tasks.length})</div>
@@ -226,7 +381,7 @@ function chipHtml(t) {
   return `<div class="chip st-${t.status}${t.overdue ? " overdue" : ""}" draggable="true"
     data-task-id="${t.id}" data-action="open-task" data-id="${t.id}"
     title="${esc(t.title)} — ${esc(t.member_name)} (${STATUS[t.status].label})">
-    <span class="dot" style="background:${t.member_color}"></span>
+    <span class="dot" style="background:${t.member_color};color:${t.member_color}"></span>
     <span class="chip-title">${esc(t.title)}</span>
   </div>`;
 }
@@ -265,7 +420,7 @@ async function renderMonth() {
   const max = Math.max(1, ...rep.by_member.map((g) => g.total));
   const wlRows = rep.by_member.map((g) => `
     <div class="wl-row">
-      <span class="who"><span class="dot" style="background:${g.color}"></span><b>${esc(g.name)}</b></span>
+      <span class="who"><span class="dot" style="background:${g.color};color:${g.color}"></span><b>${esc(g.name)}</b></span>
       <div class="wl-bar">
         <span class="total" style="width:${g.total / max * 100}%"></span>
         <span class="done" style="width:${g.hoan_thanh / max * 100}%"></span>
@@ -283,15 +438,15 @@ async function renderMonth() {
       </div>
       <div class="spacer"></div>
       ${memberFilterSelect("month-member", state.filters.monthMember)}
-      <a class="btn" href="/api/reports/monthly.xlsx?month=${state.month}" download>⬇ Excel tháng</a>
+      <a class="btn" href="/api/reports/monthly.xlsx?month=${state.month}" download title="Tải về + tự lưu vào Kho báo cáo">⬇ Excel tháng</a>
       <button class="btn primary" data-action="new-task-date" data-date="${meta.today.startsWith(state.month) ? meta.today : state.month + "-01"}">＋ Phân công việc</button>
     </div>
     <div class="month-summary">${monthLabel(state.month)}: tổng <b>${s.total}</b> việc • hoàn thành <b>${s.hoan_thanh}</b> • tỷ lệ <b>${s.ty_le}%</b> • quá hạn <b class="red">${s.qua_han}</b></div>
     <div class="legend">
-      <span><i class="sw" style="background:#cbd5e1"></i>Chưa làm</span>
-      <span><i class="sw" style="background:#fbbf24"></i>Đang làm</span>
-      <span><i class="sw" style="background:#22c55e"></i>Hoàn thành</span>
-      <span><i class="sw" style="background:#ef4444"></i>Quá hạn</span>
+      <span><i class="sw" style="background:#94a3b8;color:#94a3b8"></i>Chưa làm</span>
+      <span><i class="sw" style="background:#fbbf24;color:#fbbf24"></i>Đang làm</span>
+      <span><i class="sw" style="background:#34d399;color:#34d399"></i>Hoàn thành</span>
+      <span><i class="sw" style="background:#fb7185;color:#fb7185"></i>Quá hạn</span>
     </div>
     <div class="cal">${heads}${cells}</div>
     <p class="hint">💡 Mẹo: <b>kéo thả</b> công việc sang ô ngày khác để dời lịch • bấm ô ngày để thêm nhanh • bấm vào công việc để sửa / đổi người phụ trách.</p>
@@ -300,29 +455,6 @@ async function renderMonth() {
 }
 
 /* ===== View: Báo cáo ===== */
-function chartSvg(byDay) {
-  const W = 780, H = 240, padL = 34, padB = 26, padT = 14;
-  const max = Math.max(1, ...byDay.map((d) => d.total));
-  const iw = W - padL - 10, ih = H - padT - padB;
-  const step = iw / byDay.length;
-  const bw = Math.max(3, Math.min(10, step * 0.32));
-  let grid = "", bars = "", labels = "";
-  for (let g = 0; g <= 4; g++) {
-    const val = Math.round(max * g / 4);
-    const yv = padT + ih - ih * g / 4;
-    grid += `<line x1="${padL}" y1="${yv}" x2="${W - 6}" y2="${yv}" stroke="#eef2f7"/>
-      <text x="${padL - 6}" y="${yv + 3}" text-anchor="end" font-size="9" fill="#94a3b8">${val}</text>`;
-  }
-  byDay.forEach((d, i) => {
-    const x = padL + i * step + step / 2;
-    const hT = d.total / max * ih, hD = d.hoan_thanh / max * ih;
-    bars += `<rect x="${(x - bw - 1).toFixed(1)}" y="${(padT + ih - hT).toFixed(1)}" width="${bw.toFixed(1)}" height="${hT.toFixed(1)}" rx="2" fill="#a5b4fc"><title>Ngày ${d.day}: ${d.total} việc</title></rect>
-      <rect x="${(x + 1).toFixed(1)}" y="${(padT + ih - hD).toFixed(1)}" width="${bw.toFixed(1)}" height="${hD.toFixed(1)}" rx="2" fill="#22c55e"><title>Ngày ${d.day}: ${d.hoan_thanh} hoàn thành</title></rect>`;
-    labels += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="8.5" fill="#94a3b8">${d.day}</text>`;
-  });
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Biểu đồ công việc theo ngày">${grid}${bars}${labels}</svg>`;
-}
-
 async function renderReports() {
   const tabs = `<div class="tabs">
     <button class="tab${state.reportTab === "ngay" ? " active" : ""}" data-action="report-tab" data-tab="ngay">📅 Báo cáo ngày</button>
@@ -339,6 +471,7 @@ async function renderReports() {
         <a class="btn primary" href="/api/reports/daily.xlsx?date=${state.reportDate}" download>⬇ Xuất Excel</a>
         <a class="btn" href="/api/reports/daily.csv?date=${state.reportDate}" download>⬇ Xuất CSV</a>
       </div>
+      ${vaultNote()}
       ${statCards(rep.summary)}
       <div class="sec-title">Kết quả theo nhân sự</div>
       <div class="card">${memberTable(rep.by_member)}</div>
@@ -357,14 +490,15 @@ async function renderReports() {
       <a class="btn primary" href="/api/reports/monthly.xlsx?month=${state.reportMonth}" download>⬇ Xuất Excel (4 sheet)</a>
       <a class="btn" href="/api/reports/monthly.csv?month=${state.reportMonth}" download>⬇ Xuất CSV</a>
     </div>
+    ${vaultNote()}
     ${statCards(rep.summary)}
-    <div class="sec-title">Công việc theo ngày trong tháng</div>
+    <div class="sec-title">Công việc theo ngày — biểu đồ 3D</div>
     <div class="card chart-card">
       <div class="chart-legend">
-        <span><i class="sw" style="background:#a5b4fc"></i>Tổng việc</span>
-        <span><i class="sw" style="background:#22c55e"></i>Hoàn thành</span>
+        <span><i class="sw" style="background:#22d3ee;color:#22d3ee"></i>Tổng việc</span>
+        <span><i class="sw" style="background:#34d399;color:#34d399"></i>Hoàn thành</span>
       </div>
-      ${chartSvg(rep.by_day)}
+      ${chart3dHtml(rep.by_day)}
     </div>
     <div class="sec-title">Kết quả theo nhân sự</div>
     <div class="card">${memberTable(rep.by_member)}</div>
@@ -376,6 +510,110 @@ async function renderReports() {
     </details>`;
 }
 
+/* ===== View: Kho báo cáo (folder + link) ===== */
+function fileCard(f) {
+  const icon = f.format === "xlsx" ? "📗" : "📄";
+  const kindLabel = f.kind === "ngay" ? "Báo cáo ngày" : "Báo cáo tháng";
+  const period = f.kind === "ngay" ? fmtDateVN(f.period) : monthLabel(f.period);
+  return `<div class="card tilt vault-card">
+    <div class="vault-top">
+      <div class="vault-icon ${f.format}">${icon}</div>
+      <div class="vault-body">
+        <b>${kindLabel} · ${period}</b>
+        <span class="vault-name mono">${esc(f.name)}</span>
+        <span class="vault-meta">${fmtSize(f.size)} • ${fmtDateTime(f.created_at)} • ${f.format.toUpperCase()}</span>
+      </div>
+    </div>
+    <div class="vault-actions">
+      <a class="btn sm primary" href="${f.url}" download>⬇ Tải file</a>
+      <button class="btn sm" data-action="archive-copy" data-url="${f.url}" title="Copy link tải trực tiếp">🔗 Copy link</button>
+      <button class="btn sm danger" data-action="archive-del" data-name="${esc(f.name)}">Xóa</button>
+    </div>
+  </div>`;
+}
+
+async function renderVault() {
+  const data = await api("/reports/archive");
+  let files = data.files;
+  const f = state.vaultFilter;
+  if (f === "ngay" || f === "thang") files = files.filter((x) => x.kind === f);
+  else if (f === "xlsx" || f === "csv") files = files.filter((x) => x.format === f);
+  const sel = (v, lbl) => `<option value="${v}"${f === v ? " selected" : ""}>${lbl}</option>`;
+  const cards = files.map(fileCard).join("");
+  return `
+    <div class="toolbar">
+      <select data-change="vault-filter" title="Lọc file">
+        ${sel("all", "Tất cả file")}${sel("ngay", "Báo cáo ngày")}${sel("thang", "Báo cáo tháng")}${sel("xlsx", "Excel (.xlsx)")}${sel("csv", "CSV (.csv)")}
+      </select>
+      <span class="badge indigo">${files.length} file</span>
+      <div class="spacer"></div>
+      <button class="btn" data-action="archive-create" data-kind="ngay">＋ Lưu báo cáo hôm nay</button>
+      <button class="btn" data-action="archive-create" data-kind="thang">＋ Lưu báo cáo tháng này</button>
+      <button class="btn" data-action="refresh" title="Làm mới">⟳</button>
+    </div>
+    <div class="folder-line">📁 Folder: <b>${esc(data.folder)}</b> — mỗi file có link tải trực tiếp dạng <b>/api/reports/archive/&lt;tên-file&gt;</b>. File mới tự vào kho mỗi khi bạn xuất báo cáo.</div>
+    <div class="vault-grid">${cards || `<div class="card empty">Kho trống. Xuất báo cáo ở mục Báo cáo, hoặc bấm “Lưu báo cáo” để tạo file đầu tiên.</div>`}</div>`;
+}
+
+/* ===== View: Lưu trữ dữ liệu ===== */
+function storageStat(lbl, num, sub) {
+  return `<div class="card stat tilt"><div class="lbl">${lbl}</div><div class="num">${num}</div><div class="stat-sub">${sub}</div></div>`;
+}
+
+async function renderStorage() {
+  const [s, backups] = await Promise.all([api("/storage"), api("/backups")]);
+  const stats = `<div class="stats">
+    ${storageStat("Cơ sở dữ liệu", fmtSize(s.db_size), `${s.members} nhân sự • ${s.tasks} công việc`)}
+    ${storageStat("Bản sao lưu", s.backup_count, fmtSize(s.backup_size) + (s.last_backup ? ` • gần nhất ${fmtDateTime(s.last_backup)}` : " • chưa có"))}
+    ${storageStat("Kho báo cáo", s.report_count, `${fmtSize(s.report_size)} • data/reports`)}
+  </div>`;
+
+  const backupRows = backups.map((b) => `
+    <tr>
+      <td class="mono" style="font-size:12px">${esc(b.name)}</td>
+      <td>${fmtDateTime(b.created_at)}</td>
+      <td class="mono">${fmtSize(b.size)}</td>
+      <td class="actions">
+        <a class="btn sm" href="/api/backups/${b.name}" download>⬇ Tải</a>
+        <button class="btn sm" data-action="backup-restore" data-name="${b.name}">Khôi phục</button>
+        <button class="btn sm danger" data-action="backup-del" data-name="${b.name}">Xóa</button>
+      </td>
+    </tr>`).join("");
+
+  return `
+    <div class="toolbar">
+      <span class="badge indigo">SQLite • WAL-safe backup</span>
+      <div class="spacer"></div>
+      <button class="btn" data-action="refresh" title="Làm mới">⟳ Làm mới</button>
+      <button class="btn primary" data-action="backup-create">＋ Tạo bản sao lưu</button>
+    </div>
+    ${stats}
+    <div class="sec-title">Sao lưu cơ sở dữ liệu (data/backups)</div>
+    <div class="card">
+      ${backups.length ? `<table class="tbl">
+        <thead><tr><th>Bản sao lưu</th><th>Thời điểm</th><th>Dung lượng</th><th></th></tr></thead>
+        <tbody>${backupRows}</tbody>
+      </table>` : `<div class="empty">Chưa có bản sao lưu nào. Bấm “＋ Tạo bản sao lưu” để chụp lại toàn bộ dữ liệu hiện tại.</div>`}
+    </div>
+    <div class="storage-grid">
+      <div class="card storage-card">
+        <div class="card-head"><h3 class="card-title">📦 Xuất / Nhập dữ liệu (JSON)</h3></div>
+        <p class="muted-p">Xuất toàn bộ nhân sự + công việc ra file .json để cất giữ hoặc chuyển sang máy khác. Nhập file sẽ <b style="color:#fda4af">thay thế toàn bộ</b> dữ liệu hiện tại (có xác nhận).</p>
+        <div class="btn-row">
+          <a class="btn primary" href="/api/data/export" download>⬇ Xuất toàn bộ JSON</a>
+          <button class="btn" data-action="data-import">⬆ Nhập từ file JSON</button>
+        </div>
+      </div>
+      <div class="card storage-card">
+        <div class="card-head"><h3 class="card-title">🗄️ Vị trí lưu trữ trên đĩa</h3></div>
+        <div class="kv"><span>Thư mục dữ liệu</span><code>${esc(s.data_dir)}</code></div>
+        <div class="kv"><span>File SQLite</span><code>${esc(s.db_path)}</code></div>
+        <div class="kv"><span>Backup</span><code>${esc(s.data_dir)}/backups/</code></div>
+        <div class="kv"><span>Kho báo cáo</span><code>${esc(s.data_dir)}/reports/</code></div>
+      </div>
+    </div>`;
+}
+
 /* ===== View: Nhân sự ===== */
 async function renderMembers() {
   const rep = await api(`/reports/monthly?month=${state.month}`);
@@ -384,7 +622,7 @@ async function renderMembers() {
   const cards = members.map((m) => {
     const s = stats[m.id] || { total: 0, hoan_thanh: 0, ty_le: 0 };
     const initials = m.name.trim().split(/\s+/).slice(-2).map((w) => w[0]).join("").toUpperCase();
-    return `<div class="card member-card">
+    return `<div class="card tilt member-card">
       <div class="member-head">
         <span class="avatar" style="background:${m.color}">${esc(initials)}</span>
         <div class="member-info"><b>${esc(m.name)}</b><span>${esc(m.role || "Thành viên")}</span></div>
@@ -449,7 +687,7 @@ function openTaskModal(task = null, presetDate = null) {
 function openMemberModal(member = null) {
   const m = member || { name: "", role: "", color: COLORS[members.length % COLORS.length] };
   const swatches = COLORS.map((c) =>
-    `<label class="swatch"><input type="radio" name="color" value="${c}"${m.color === c ? " checked" : ""}><span style="background:${c}"></span></label>`).join("");
+    `<label class="swatch"><input type="radio" name="color" value="${c}"${m.color === c ? " checked" : ""}><span style="background:${c};color:${c}"></span></label>`).join("");
   openModal(`
     <h3>${member ? "Cập nhật nhân sự" : "Thêm nhân sự"}</h3>
     <form id="member-form" data-id="${member ? member.id : ""}">
@@ -473,6 +711,34 @@ function openDayDetail(dateStr, tasks) {
     </div>`, true);
 }
 
+/* ===== Nhập dữ liệu JSON từ file ===== */
+function pickImportFile() {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".json,application/json";
+  input.addEventListener("change", async () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    try {
+      const payload = JSON.parse(await file.text());
+      const nM = Array.isArray(payload.members) ? payload.members.length : "?";
+      const nT = Array.isArray(payload.tasks) ? payload.tasks.length : "?";
+      showConfirm(
+        `Nhập "${file.name}" (${nM} nhân sự, ${nT} công việc)? Toàn bộ dữ liệu hiện tại sẽ bị THAY THẾ. Nên tạo bản sao lưu trước.`,
+        async () => {
+          const res = await api("/data/import", { method: "POST", body: JSON.stringify(payload) });
+          toast(`Đã nhập ${res.members} nhân sự, ${res.tasks} công việc`);
+          await render();
+        },
+        "Nhập dữ liệu"
+      );
+    } catch (err) {
+      toast("File JSON không hợp lệ: " + err.message, "err");
+    }
+  });
+  input.click();
+}
+
 /* ===== Render & điều hướng ===== */
 async function render() {
   const v = state.view;
@@ -486,6 +752,8 @@ async function render() {
     if (v === "ngay") el.innerHTML = await renderDaily();
     else if (v === "thang") el.innerHTML = await renderMonth();
     else if (v === "baocao") el.innerHTML = await renderReports();
+    else if (v === "kho") el.innerHTML = await renderVault();
+    else if (v === "luutru") el.innerHTML = await renderStorage();
     else el.innerHTML = await renderMembers();
   } catch (err) {
     el.innerHTML = `<div class="card empty">Lỗi tải dữ liệu: ${esc(err.message)}</div>`;
@@ -505,6 +773,7 @@ document.addEventListener("click", async (e) => {
   try {
     switch (a) {
       case "nav": location.hash = "#/" + el.dataset.view; break;
+      case "refresh": await render(); break;
       case "day-prev": state.date = addDays(state.date, -1); render(); break;
       case "day-next": state.date = addDays(state.date, 1); render(); break;
       case "day-today": state.date = meta.today; render(); break;
@@ -547,6 +816,60 @@ document.addEventListener("click", async (e) => {
         });
         break;
       }
+      /* --- Kho báo cáo --- */
+      case "archive-create": {
+        const kind = el.dataset.kind;
+        const period = kind === "ngay" ? meta.today : meta.today.slice(0, 7);
+        await api("/reports/archive", { method: "POST", body: JSON.stringify({ kind, period, format: "xlsx" }) });
+        await api("/reports/archive", { method: "POST", body: JSON.stringify({ kind, period, format: "csv" }) });
+        toast("Đã lưu báo cáo vào kho (Excel + CSV)");
+        await render();
+        break;
+      }
+      case "archive-copy": {
+        const ok = await copyText(location.origin + el.dataset.url);
+        toast(ok ? "Đã copy link tải báo cáo" : "Không copy được — hãy copy link thủ công", ok ? "ok" : "err");
+        break;
+      }
+      case "archive-del": {
+        const name = el.dataset.name;
+        showConfirm(`Xóa file "${name}" khỏi kho báo cáo?`, async () => {
+          await api("/reports/archive/" + encodeURIComponent(name), { method: "DELETE" });
+          toast("Đã xóa file khỏi kho");
+          await render();
+        });
+        break;
+      }
+      /* --- Lưu trữ dữ liệu --- */
+      case "backup-create": {
+        const b = await api("/backups", { method: "POST" });
+        toast("Đã tạo bản sao lưu: " + b.name);
+        await render();
+        break;
+      }
+      case "backup-restore": {
+        const name = el.dataset.name;
+        showConfirm(
+          `Khôi phục từ bản "${name}"? Dữ liệu hiện tại sẽ được thay thế. App tự tạo một bản sao lưu an toàn trước khi khôi phục.`,
+          async () => {
+            await api(`/backups/${name}/restore`, { method: "POST" });
+            toast("Đã khôi phục dữ liệu từ " + name);
+            await render();
+          },
+          "Khôi phục"
+        );
+        break;
+      }
+      case "backup-del": {
+        const name = el.dataset.name;
+        showConfirm(`Xóa bản sao lưu "${name}"?`, async () => {
+          await api("/backups/" + name, { method: "DELETE" });
+          toast("Đã xóa bản sao lưu");
+          await render();
+        });
+        break;
+      }
+      case "data-import": pickImportFile(); break;
       case "close-modal": closeModal(); pendingConfirm = null; break;
       case "confirm-yes": {
         const fn = pendingConfirm;
@@ -579,6 +902,7 @@ document.addEventListener("change", async (e) => {
     else if (k === "daily-member") state.filters.dailyMember = el.value;
     else if (k === "daily-status") state.filters.dailyStatus = el.value;
     else if (k === "month-member") state.filters.monthMember = el.value;
+    else if (k === "vault-filter") state.vaultFilter = el.value;
     await render();
   } catch (err) {
     toast(err.message, "err");
@@ -676,6 +1000,8 @@ $("#btn-new-task").addEventListener("click", () => {
     : state.date;
   openTaskModal(null, preset);
 });
+
+initBackground();
 
 (async function init() {
   try { meta = await api("/meta"); } catch (_) { /* dùng ngày cục bộ */ }

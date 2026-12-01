@@ -60,3 +60,11 @@ class TaskPatch(BaseModel):
     @classmethod
     def validate_work_date(cls, v: Optional[str]) -> Optional[str]:
         return _check_date(v) if v is not None else v
+
+
+class ArchiveIn(BaseModel):
+    """Yêu cầu tạo & lưu báo cáo vào kho (folder data/reports)."""
+
+    kind: Literal["ngay", "thang"]
+    period: str
+    format: Literal["xlsx", "csv"] = "xlsx"

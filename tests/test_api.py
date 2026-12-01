@@ -164,3 +164,77 @@ def test_delete_task(client):
     t = client.post("/api/tasks", json={"title": "Sẽ xóa", "work_date": "2030-07-06"}).json()
     assert client.delete(f"/api/tasks/{t['id']}").status_code == 200
     assert client.get(f"/api/tasks/{t['id']}").status_code == 404
+
+
+# ===== Lưu trữ dữ liệu & kho báo cáo (v1.1) =====
+
+
+def test_storage_stats(client):
+    s = client.get("/api/storage").json()
+    assert s["tasks"] > 0
+    for key in ("db_size", "backup_count", "report_count", "data_dir"):
+        assert key in s
+
+
+def test_export_autosaves_to_archive(client):
+    r = client.get(f"/api/reports/monthly.xlsx?month={M}")
+    assert r.status_code == 200
+    files = client.get("/api/reports/archive").json()["files"]
+    assert any(f["name"] == f"bao-cao-thang-{M}.xlsx" for f in files)
+
+
+def test_archive_create_download_delete(client):
+    r = client.post("/api/reports/archive", json={"kind": "ngay", "period": D, "format": "csv"})
+    assert r.status_code == 201
+    info = r.json()
+    assert info["kind"] == "ngay" and info["url"].endswith(".csv")
+    dl = client.get(info["url"])
+    assert dl.status_code == 200 and dl.content.startswith(b"\xef\xbb\xbf")
+    assert client.delete(f"/api/reports/archive/{info['name']}").status_code == 200
+    assert client.get(info["url"]).status_code == 404
+
+
+def test_archive_invalid_period(client):
+    r = client.post("/api/reports/archive", json={"kind": "thang", "period": "2030-99"})
+    assert r.status_code == 400
+
+
+def test_backup_create_list_download_delete(client):
+    b = client.post("/api/backups")
+    assert b.status_code == 201
+    name = b.json()["name"]
+    assert any(x["name"] == name for x in client.get("/api/backups").json())
+    dl = client.get(f"/api/backups/{name}")
+    assert dl.status_code == 200 and dl.content[:16] == b"SQLite format 3\x00"
+    assert client.delete(f"/api/backups/{name}").status_code == 200
+
+
+def test_backup_restore(client):
+    name = client.post("/api/backups").json()["name"]
+    t = client.post("/api/tasks", json={"title": "Tạo sau backup", "work_date": "2030-08-01"}).json()
+    r = client.post(f"/api/backups/{name}/restore")
+    assert r.status_code == 200 and r.json()["safety_backup"]
+    assert client.get(f"/api/tasks/{t['id']}").status_code == 404  # đã quay về trạng thái backup
+    for b in client.get("/api/backups").json():  # dọn backup của test
+        client.delete(f"/api/backups/{b['name']}")
+
+
+def test_path_traversal_blocked(client):
+    assert client.get("/api/backups/evil.db").status_code == 400
+    assert client.get("/api/reports/archive/evil.xlsx").status_code == 400
+
+
+def test_data_export_import_roundtrip(client):
+    data = client.get("/api/data/export").json()
+    assert data["app"] == "quan-ly-cong-viec" and len(data["tasks"]) > 0
+    before = client.get("/api/storage").json()["tasks"]
+    r = client.post("/api/data/import", json=data)
+    assert r.status_code == 200 and r.json()["tasks"] == before
+    assert client.get("/api/storage").json()["tasks"] == before
+
+
+def test_import_invalid_rejected_and_data_intact(client):
+    assert client.post("/api/data/import", json={"foo": 1}).status_code == 400
+    bad = {"members": [], "tasks": [{"title": "x", "work_date": "không-hợp-lệ"}]}
+    assert client.post("/api/data/import", json=bad).status_code == 400
+    assert client.get("/api/storage").json()["tasks"] > 0  # không bị xóa khi import lỗi
