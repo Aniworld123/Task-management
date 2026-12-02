@@ -38,7 +38,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Quản lý công việc", version="2.0.0", lifespan=lifespan)
+app = FastAPI(title="Quản lý công việc", version="2.1.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(auth_router)
 app.include_router(plans_router)
@@ -273,24 +273,24 @@ def delete_task(task_id: int):
 
 
 @app.get("/api/reports/daily")
-def daily_report(date_: str = Query(..., alias="date")):
+def daily_report(date_: str = Query(..., alias="date"), lang: str = "vi"):
     check_date(date_)
     with db() as conn:
-        return reports.build_daily_report(conn, date_)
+        return reports.build_daily_report(conn, date_, lang)
 
 
 @app.get("/api/reports/monthly")
-def monthly_report(month: str = Query(...)):
+def monthly_report(month: str = Query(...), lang: str = "vi"):
     check_month(month)
     with db() as conn:
-        return reports.build_monthly_report(conn, month)
+        return reports.build_monthly_report(conn, month, lang)
 
 
 @app.get("/api/reports/yearly")
-def yearly_report(year: str = Query(...)):
+def yearly_report(year: str = Query(...), lang: str = "vi"):
     check_year(year)
     with db() as conn:
-        return reports.build_yearly_report(conn, year)
+        return reports.build_yearly_report(conn, year, lang)
 
 
 def _export_response(content: bytes, filename: str, mime: str) -> Response:
@@ -304,51 +304,51 @@ def _export_response(content: bytes, filename: str, mime: str) -> Response:
 
 
 @app.get("/api/reports/daily.xlsx")
-def daily_xlsx(date_: str = Query(..., alias="date")):
+def daily_xlsx(date_: str = Query(..., alias="date"), lang: str = "vi"):
     check_date(date_)
     with db() as conn:
-        rep = reports.build_daily_report(conn, date_)
+        rep = reports.build_daily_report(conn, date_, lang)
     return _export_response(reports.daily_to_xlsx(rep).getvalue(), f"bao-cao-ngay-{date_}.xlsx", XLSX_MIME)
 
 
 @app.get("/api/reports/monthly.xlsx")
-def monthly_xlsx(month: str = Query(...)):
+def monthly_xlsx(month: str = Query(...), lang: str = "vi"):
     check_month(month)
     with db() as conn:
-        rep = reports.build_monthly_report(conn, month)
+        rep = reports.build_monthly_report(conn, month, lang)
     return _export_response(reports.monthly_to_xlsx(rep).getvalue(), f"bao-cao-thang-{month}.xlsx", XLSX_MIME)
 
 
 @app.get("/api/reports/yearly.xlsx")
-def yearly_xlsx(year: str = Query(...)):
+def yearly_xlsx(year: str = Query(...), lang: str = "vi"):
     check_year(year)
     with db() as conn:
-        rep = reports.build_yearly_report(conn, year)
+        rep = reports.build_yearly_report(conn, year, lang)
     return _export_response(reports.yearly_to_xlsx(rep).getvalue(), f"bao-cao-nam-{year}.xlsx", XLSX_MIME)
 
 
 @app.get("/api/reports/daily.csv")
-def daily_csv(date_: str = Query(..., alias="date")):
+def daily_csv(date_: str = Query(..., alias="date"), lang: str = "vi"):
     check_date(date_)
     with db() as conn:
-        rep = reports.build_daily_report(conn, date_)
-    return _export_response(reports.tasks_to_csv(rep["tasks"], include_date=False).encode("utf-8-sig"),
+        rep = reports.build_daily_report(conn, date_, lang)
+    return _export_response(reports.tasks_to_csv(rep["tasks"], include_date=False, lang=lang).encode("utf-8-sig"),
                             f"bao-cao-ngay-{date_}.csv", "text/csv; charset=utf-8")
 
 
 @app.get("/api/reports/monthly.csv")
-def monthly_csv(month: str = Query(...)):
+def monthly_csv(month: str = Query(...), lang: str = "vi"):
     check_month(month)
     with db() as conn:
-        rep = reports.build_monthly_report(conn, month)
-    return _export_response(reports.tasks_to_csv(rep["tasks"], include_date=True).encode("utf-8-sig"),
+        rep = reports.build_monthly_report(conn, month, lang)
+    return _export_response(reports.tasks_to_csv(rep["tasks"], include_date=True, lang=lang).encode("utf-8-sig"),
                             f"bao-cao-thang-{month}.csv", "text/csv; charset=utf-8")
 
 
 @app.get("/api/reports/yearly.csv")
-def yearly_csv(year: str = Query(...)):
+def yearly_csv(year: str = Query(...), lang: str = "vi"):
     check_year(year)
     with db() as conn:
-        rep = reports.build_yearly_report(conn, year)
-    return _export_response(reports.tasks_to_csv(rep["tasks"], include_date=True).encode("utf-8-sig"),
+        rep = reports.build_yearly_report(conn, year, lang)
+    return _export_response(reports.tasks_to_csv(rep["tasks"], include_date=True, lang=lang).encode("utf-8-sig"),
                             f"bao-cao-nam-{year}.csv", "text/csv; charset=utf-8")

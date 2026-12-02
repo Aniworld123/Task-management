@@ -13,27 +13,31 @@
   <!-- Màn hình đăng nhập / đăng ký -->
   <div id="auth-screen" class="hidden">
     <div class="auth-card">
+      <div class="lang-toggle auth-lang" role="group" aria-label="Language">
+        <button type="button" data-action="set-lang" data-lang="vi">🇻🇳 VI</button>
+        <button type="button" data-action="set-lang" data-lang="en">🇬🇧 EN</button>
+      </div>
       <div class="auth-brand">
         <span class="brand-icon">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
         </span>
-        <div><b>QUẢN LÝ CÔNG VIỆC</b><span>Kế hoạch · Gantt · Báo cáo</span></div>
+        <div><b data-i18n="brand">QUẢN LÝ CÔNG VIỆC</b><span data-i18n="tagline">Kế hoạch · Gantt · Báo cáo</span></div>
       </div>
       <div class="tabs auth-tabs">
-        <button class="tab active" data-action="auth-tab" data-tab="login">Đăng nhập</button>
-        <button class="tab" data-action="auth-tab" data-tab="register">Tạo tài khoản</button>
+        <button class="tab active" data-action="auth-tab" data-tab="login" data-i18n="auth_login">Đăng nhập</button>
+        <button class="tab" data-action="auth-tab" data-tab="register" data-i18n="auth_register">Tạo tài khoản</button>
       </div>
       <form id="login-form" class="auth-form">
-        <div class="field"><label>Tên đăng nhập</label><input name="username" required autocomplete="username" placeholder="VD: admin"></div>
-        <div class="field"><label>Mật khẩu</label><input name="password" type="password" required autocomplete="current-password" placeholder="••••••••"></div>
-        <button type="submit" class="btn primary auth-submit">Đăng nhập →</button>
+        <div class="field"><label data-i18n="auth_username">Tên đăng nhập</label><input name="username" required autocomplete="username" placeholder="VD: admin" data-i18n-ph="auth_username_ph"></div>
+        <div class="field"><label data-i18n="auth_password">Mật khẩu</label><input name="password" type="password" required autocomplete="current-password" placeholder="••••••••"></div>
+        <button type="submit" class="btn primary auth-submit" data-i18n="auth_login_btn">Đăng nhập →</button>
       </form>
       <form id="register-form" class="auth-form hidden">
-        <div class="field"><label>Họ tên hiển thị</label><input name="display_name" maxlength="100" placeholder="VD: Nguyễn Văn A"></div>
-        <div class="field"><label>Tên đăng nhập *</label><input name="username" required minlength="3" maxlength="30" autocomplete="username" placeholder="3–30 ký tự: chữ, số, . _ -"></div>
-        <div class="field"><label>Mật khẩu * (tối thiểu 6 ký tự)</label><input name="password" type="password" required minlength="6" autocomplete="new-password" placeholder="••••••••"></div>
-        <button type="submit" class="btn primary auth-submit">Tạo tài khoản →</button>
-        <p class="auth-hint">💡 Tài khoản <b>đầu tiên</b> sẽ trở thành <b>quản trị viên</b> (quản lý người dùng).</p>
+        <div class="field"><label data-i18n="auth_display_name">Họ tên hiển thị</label><input name="display_name" maxlength="100" placeholder="VD: Nguyễn Văn A" data-i18n-ph="auth_display_ph"></div>
+        <div class="field"><label data-i18n="auth_username_req">Tên đăng nhập *</label><input name="username" required minlength="3" maxlength="30" autocomplete="username" placeholder="3–30 ký tự: chữ, số, . _ -" data-i18n-ph="auth_username_rule_ph"></div>
+        <div class="field"><label data-i18n="auth_password_req">Mật khẩu * (tối thiểu 6 ký tự)</label><input name="password" type="password" required minlength="6" autocomplete="new-password" placeholder="••••••••"></div>
+        <button type="submit" class="btn primary auth-submit" data-i18n="auth_register_btn">Tạo tài khoản →</button>
+        <p class="auth-hint" data-i18n="auth_first_admin">💡 Tài khoản <b>đầu tiên</b> sẽ trở thành <b>quản trị viên</b> (quản lý người dùng).</p>
       </form>
     </div>
   </div>
@@ -44,46 +48,46 @@
         <span class="brand-icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
         </span>
-        <div class="brand-text"><b>QUẢN LÝ CÔNG VIỆC</b><span>KẾ HOẠCH · GANTT · BÁO CÁO</span></div>
+        <div class="brand-text"><b data-i18n="brand">QUẢN LÝ CÔNG VIỆC</b><span data-i18n="tagline_upper">KẾ HOẠCH · GANTT · BÁO CÁO</span></div>
       </div>
       <nav class="nav">
         <button class="nav-item" data-action="nav" data-view="ngay">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="16" r="1.6" fill="currentColor"/></svg>
-          Công việc hằng ngày
+          <span data-i18n="nav_ngay">Công việc hằng ngày</span>
         </button>
         <button class="nav-item" data-action="nav" data-view="thang">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 14h.01M15 14h.01M9 18h.01M15 18h.01"/></svg>
-          Phân công tháng
+          <span data-i18n="nav_thang">Phân công tháng</span>
         </button>
         <button class="nav-item" data-action="nav" data-view="kehoach">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18M3 12h12M3 19h8"/><circle cx="19" cy="12" r="2"/><circle cx="15" cy="19" r="2"/></svg>
-          Kế hoạch &amp; Gantt
+          <span data-i18n="nav_kehoach">Kế hoạch &amp; Gantt</span>
         </button>
         <button class="nav-item" data-action="nav" data-view="baocao">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="0.5"/><rect x="12" y="8" width="3" height="10" rx="0.5"/><rect x="17" y="5" width="3" height="13" rx="0.5"/></svg>
-          Báo cáo
+          <span data-i18n="nav_baocao">Báo cáo</span>
         </button>
         <button class="nav-item" data-action="nav" data-view="kho">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
-          Kho báo cáo
+          <span data-i18n="nav_kho">Kho báo cáo</span>
         </button>
         <button class="nav-item" data-action="nav" data-view="luutru">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
-          Lưu trữ dữ liệu
+          <span data-i18n="nav_luutru">Lưu trữ dữ liệu</span>
         </button>
         <button class="nav-item" data-action="nav" data-view="nhansu">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          Nhân sự
+          <span data-i18n="nav_nhansu">Nhân sự</span>
         </button>
         <button class="nav-item hidden" data-action="nav" data-view="taikhoan" id="nav-accounts">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-          Tài khoản
+          <span data-i18n="nav_taikhoan">Tài khoản</span>
         </button>
       </nav>
       <div class="sidebar-foot">
         <span class="sys-line"><i class="sys-dot"></i> SYSTEM ONLINE</span>
         <span>SQLite · Gantt · Excel/CSV</span>
-        <span>Dữ liệu: <code>data/tasks.db</code></span>
+        <span><span data-i18n="data_label">Dữ liệu:</span> <code>data/tasks.db</code></span>
       </div>
     </aside>
 
@@ -94,8 +98,12 @@
           <p id="view-sub" class="sub"></p>
         </div>
         <div class="topbar-right">
+          <div class="lang-toggle" role="group" aria-label="Language">
+            <button type="button" data-action="set-lang" data-lang="vi">🇻🇳 VI</button>
+            <button type="button" data-action="set-lang" data-lang="en">🇬🇧 EN</button>
+          </div>
           <div id="user-area"></div>
-          <button id="btn-new-task" class="btn primary">＋ Thêm công việc</button>
+          <button id="btn-new-task" class="btn primary" data-i18n="new_task">＋ Thêm công việc</button>
         </div>
       </header>
       <section id="view"></section>
@@ -104,6 +112,7 @@
 
   <div id="modal-root"></div>
   <div id="toast-root"></div>
+  <script src="/static/i18n.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

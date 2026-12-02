@@ -111,33 +111,33 @@ def list_archive():
 
 @router.post("/reports/archive", status_code=201)
 def create_archive(payload: ArchiveIn):
-    kind, period, fmt = payload.kind, payload.period, payload.format
+    kind, period, fmt, lang = payload.kind, payload.period, payload.format, payload.lang
     try:
         if kind == "ngay":
             if not re.match(r"^\d{4}-\d{2}-\d{2}$", period):
                 raise ValueError
             date.fromisoformat(period)
             with db() as conn:
-                rep = reports.build_daily_report(conn, period)
+                rep = reports.build_daily_report(conn, period, lang)
             name = f"bao-cao-ngay-{period}.{fmt}"
             content = (reports.daily_to_xlsx(rep).getvalue() if fmt == "xlsx"
-                       else reports.tasks_to_csv(rep["tasks"], include_date=False).encode("utf-8-sig"))
+                       else reports.tasks_to_csv(rep["tasks"], include_date=False, lang=lang).encode("utf-8-sig"))
         elif kind == "thang":
             if not re.match(r"^\d{4}-\d{2}$", period) or not 1 <= int(period[5:7]) <= 12:
                 raise ValueError
             with db() as conn:
-                rep = reports.build_monthly_report(conn, period)
+                rep = reports.build_monthly_report(conn, period, lang)
             name = f"bao-cao-thang-{period}.{fmt}"
             content = (reports.monthly_to_xlsx(rep).getvalue() if fmt == "xlsx"
-                       else reports.tasks_to_csv(rep["tasks"], include_date=True).encode("utf-8-sig"))
+                       else reports.tasks_to_csv(rep["tasks"], include_date=True, lang=lang).encode("utf-8-sig"))
         else:  # nam
             if not re.match(r"^\d{4}$", period) or not 1900 <= int(period) <= 2200:
                 raise ValueError
             with db() as conn:
-                rep = reports.build_yearly_report(conn, period)
+                rep = reports.build_yearly_report(conn, period, lang)
             name = f"bao-cao-nam-{period}.{fmt}"
             content = (reports.yearly_to_xlsx(rep).getvalue() if fmt == "xlsx"
-                       else reports.tasks_to_csv(rep["tasks"], include_date=True).encode("utf-8-sig"))
+                       else reports.tasks_to_csv(rep["tasks"], include_date=True, lang=lang).encode("utf-8-sig"))
     except ValueError:
         raise HTTPException(400, "Kỳ báo cáo không hợp lệ (ngày YYYY-MM-DD, tháng YYYY-MM, năm YYYY)")
     return storage.save_report(name, content)

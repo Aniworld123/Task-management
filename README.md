@@ -4,12 +4,14 @@
 
 Giao diện **tone cam – trắng – xanh dương**, hiệu ứng 3D (thẻ nghiêng, biểu đồ cột 3D kéo-để-xoay, nền hạt parallax), tiếng Việt, chạy nhẹ với **FastAPI + SQLite** — không cần cài database, không build frontend, không dependency JS ngoài.
 
+> **v2.1** — thêm **song ngữ Việt / Anh** (nút 🇻🇳 VI / 🇬🇧 EN, ghi nhớ lựa chọn; dịch cả giao diện lẫn file Excel/CSV xuất ra).
 > **v2.0** — theme cam·trắng·xanh dương, module Kế hoạch + Gantt, báo cáo **năm**, kho báo cáo **thư mục con ngày/tháng/năm**, hệ thống **tài khoản**.
 
 ## ✨ Tính năng
 
 | Nhóm | Chi tiết |
 |---|---|
+| **🌐 Song ngữ VI / EN** | Nút chuyển 🇻🇳 VI / 🇬🇧 EN ở góc trên (và màn đăng nhập), ghi nhớ trong trình duyệt. Dịch **toàn bộ giao diện** (menu, nút, bảng, modal, thông báo lỗi) **và file báo cáo Excel/CSV** (tên sheet, tiêu đề cột, nhãn trạng thái/ưu tiên, định dạng ngày). Dữ liệu người dùng nhập giữ nguyên |
 | **🔐 Tài khoản** | Đăng ký / đăng nhập để truy cập (cookie phiên 7 ngày, mật khẩu băm PBKDF2 200k vòng). **Tài khoản đầu tiên = quản trị viên**. Admin tạo/xóa tài khoản, đổi quyền; mọi người tự đổi mật khẩu |
 | **Công việc hằng ngày** | Xem theo ngày, thêm–sửa–xóa, đổi trạng thái ngay trong bảng, lọc nhân sự & trạng thái, thống kê + tỷ lệ hoàn thành, cảnh báo **quá hạn**, gắn việc vào **kế hoạch** |
 | **Phân công tháng** | Lịch tháng, **kéo thả dời lịch**, bấm ô ngày giao việc nhanh, thanh khối lượng theo nhân sự |
@@ -40,6 +42,12 @@ Giao diện **tone cam – trắng – xanh dương**, hiệu ứng 3D (thẻ ng
 |---|---|
 | ![Lưu trữ](docs/screenshot-luu-tru.png) | ![Tài khoản](docs/screenshot-tai-khoan.png) |
 
+**Giao diện tiếng Anh** (bấm 🇬🇧 EN):
+
+| English login | English yearly report | English Gantt |
+|---|---|---|
+| ![EN login](docs/screenshot-en-login.png) | ![EN report](docs/screenshot-en-report.png) | ![EN Gantt](docs/screenshot-en-gantt.png) |
+
 ## 🚀 Chạy nhanh
 
 Yêu cầu: **Python 3.10+**
@@ -62,6 +70,13 @@ QLCV_DB_PATH=/duong/dan/khac.db uvicorn app.main:app   # Đổi vị trí SQLite
 ```
 
 Nâng cấp từ v1.x: **chỉ cần chạy bản mới** — DB cũ tự migrate (thêm bảng plans/users/sessions, cột `tasks.plan_id`), file kho cũ tự chuyển vào thư mục con, không mất dữ liệu.
+
+## 🌐 Song ngữ Việt / Anh
+
+- Nút **🇻🇳 VI / 🇬🇧 EN** ở thanh trên cùng và màn hình đăng nhập; lựa chọn được ghi nhớ trong `localStorage` (mỗi trình duyệt một lựa chọn).
+- Mặc định **tiếng Việt**. Đổi sang EN: toàn bộ menu, tiêu đề, nút, bảng, biểu đồ, modal, thông báo (kể cả lỗi từ API) hiển thị tiếng Anh; ngày tháng theo định dạng Anh (*December 1, 2026*, lịch *Mon…Sun*, Gantt *Dec 2026*).
+- **File xuất ra cũng theo ngôn ngữ đang chọn**: Excel tiếng Anh có sheet *Overview / By member / By day / By month / Task details*, cột *Task, Member, Priority, Status…*; CSV tương tự. API nhận tham số `lang=vi|en` (mặc định `vi`).
+- Dữ liệu do người dùng nhập (tên công việc, nhân sự, kế hoạch) **không bị dịch** — chỉ nhãn giao diện và báo cáo được dịch.
 
 ## 🔐 Tài khoản & phân quyền
 
@@ -98,13 +113,16 @@ quan-ly-cong-viec/
 │   ├── plans_api.py       # /api/plans — CRUD + tiến độ từ công việc
 │   ├── database.py        # SQLite schema v2 + tự migrate DB v1
 │   ├── models.py          # Pydantic schemas
-│   ├── reports.py         # Báo cáo ngày/tháng/năm + Excel/CSV
+│   ├── reports.py         # Báo cáo ngày/tháng/năm + Excel/CSV (song ngữ)
+│   ├── i18n.py            # Nhãn Việt/Anh cho báo cáo & xuất file
 │   ├── storage.py         # Backup/restore, kho thư mục con, JSON v2
 │   ├── storage_api.py     # Router lưu trữ & kho
 │   ├── seed.py            # Dữ liệu mẫu + 4 kế hoạch + báo cáo kho
 │   └── static/            # Giao diện cam–trắng–xanh dương (HTML/CSS/JS thuần)
+│       ├── i18n.js        # Từ điển VI/EN + chuyển ngôn ngữ (localStorage)
+│       └── app.js · index.html · style.css
 ├── scripts/xuat_bao_cao_mau.py
-├── tests/test_api.py      # 30 test: auth, plans, Gantt data, báo cáo năm, kho, backup, JSON, migration
+├── tests/test_api.py      # 35 test: auth, plans, Gantt, báo cáo năm, kho, backup, JSON, migration, song ngữ
 ├── examples/              # Báo cáo mẫu commit sẵn
 ├── data/                  # tasks.db + backups/ + reports/{ngay,thang,nam}/ (gitignore)
 ├── requirements.txt · requirements-dev.txt · LICENSE (MIT)
@@ -122,8 +140,8 @@ quan-ly-cong-viec/
 | GET/POST | `/api/plans` · GET/PUT/DELETE `/api/plans/{id}` | Kế hoạch + tiến độ % |
 | GET | `/api/tasks?date=&month=&year=&from=&to=&plan_id=&member_id=&status=&q=` | Lọc công việc (from/to dùng cho Gantt) |
 | GET/POST/PUT/DELETE | `/api/tasks` · `/api/tasks/{id}` | CRUD công việc (có `plan_id`) |
-| GET | `/api/reports/{daily,monthly,yearly}?date=&month=&year=` | Báo cáo JSON |
-| GET | `/api/reports/{daily,monthly,yearly}.{xlsx,csv}` | Xuất file (**tự lưu kho theo thư mục**) |
+| GET | `/api/reports/{daily,monthly,yearly}?date=&month=&year=&lang=` | Báo cáo JSON (`lang=vi\|en`, mặc định vi) |
+| GET | `/api/reports/{daily,monthly,yearly}.{xlsx,csv}?…&lang=` | Xuất file theo ngôn ngữ (**tự lưu kho theo thư mục**) |
 | GET/POST | `/api/reports/archive` | Kho: liệt kê (kèm `kind`, `folder`, `url`) / lưu báo cáo (`kind`: ngay/thang/nam) |
 | GET/DELETE | `/api/reports/archive/{name}` | Link tải trực tiếp / xóa file |
 | GET/POST | `/api/backups` · POST `/api/backups/{name}/restore` | Backup / khôi phục |
@@ -143,7 +161,7 @@ Quy ước: trạng thái `chua_lam`/`dang_lam`/`hoan_thanh`; ưu tiên `cao`/`t
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q     # 30 test: auth & phân quyền, plans, báo cáo năm, kho thư mục con, backup/restore, JSON, migration DB cũ
+python -m pytest -q     # 35 test: auth & phân quyền, plans, báo cáo năm, kho thư mục con, backup/restore, JSON, migration, song ngữ VI/EN
 ```
 
 ## 🛣️ Hướng mở rộng

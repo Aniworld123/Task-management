@@ -357,3 +357,63 @@ def test_migration_adds_plan_id_to_old_db(tmp_path):
     assert "plan_id" in cols
     assert conn.execute("SELECT title FROM tasks").fetchone()["title"] == "việc cũ"
     conn.close()
+
+
+# ===== v2.1: Song ngữ Việt / Anh =====
+
+
+def test_english_daily_report(client, member_id):
+    client.post("/api/tasks", json={"title": "EN task", "work_date": "2032-01-10", "member_id": member_id})
+    client.post("/api/tasks", json={"title": "EN unassigned", "work_date": "2032-01-10"})
+    rep = client.get("/api/reports/daily?date=2032-01-10&lang=en").json()
+    assert rep["lang"] == "en"
+    assert rep["date_label"] == "January 10, 2032"
+    names = {g["name"] for g in rep["by_member"]}
+    assert "Unassigned" in names
+    un = next(t for t in rep["tasks"] if t["title"] == "EN unassigned")
+    assert un["member_name"] == "Unassigned"
+    # mặc định vẫn tiếng Việt
+    vi = client.get("/api/reports/daily?date=2032-01-10").json()
+    assert vi["date_label"] == "10/01/2032"
+    assert any(g["name"] == "Chưa phân công" for g in vi["by_member"])
+
+
+def test_english_monthly_yearly_labels(client):
+    m = client.get("/api/reports/monthly?month=2032-01&lang=en").json()
+    assert m["month_label"] == "January 2032"
+    assert {p["label"] for p in m["by_priority"]} == {"High", "Medium", "Low"}
+    y = client.get("/api/reports/yearly?year=2032&lang=en").json()
+    assert y["year_label"] == "Year 2032"
+    assert y["by_month"][0]["label"] == "Jan" and y["by_month"][11]["label"] == "Dec"
+
+
+def test_english_xlsx_sheets_and_headers(client):
+    r = client.get("/api/reports/monthly.xlsx?month=2032-01&lang=en")
+    assert r.status_code == 200
+    wb = load_workbook(io.BytesIO(r.content))
+    assert wb.sheetnames == ["Overview", "By member", "By day", "Task details"]
+    assert wb["Task details"]["B3"].value == "Task"
+    assert wb["Task details"]["A1"].value.startswith("TASK DETAILS")
+    r2 = client.get("/api/reports/yearly.xlsx?year=2032&lang=en")
+    wb2 = load_workbook(io.BytesIO(r2.content))
+    assert wb2.sheetnames == ["Overview", "By member", "By month", "Task details"]
+    assert len(wb2["By month"]._charts) == 1
+
+
+def test_english_csv_headers(client):
+    r = client.get("/api/reports/daily.csv?date=2032-01-10&lang=en")
+    assert r.status_code == 200 and r.content.startswith(b"\xef\xbb\xbf")
+    text = r.content.decode("utf-8-sig")
+    assert "Task" in text and "Status" in text and "Priority" in text
+    assert "Công việc" not in text
+
+
+def test_english_archive_create(client):
+    r = client.post("/api/reports/archive", json={"kind": "ngay", "period": "2032-01-10", "format": "csv", "lang": "en"})
+    assert r.status_code == 201
+    info = r.json()
+    dl = client.get(info["url"])
+    assert "Task" in dl.content.decode("utf-8-sig")
+    assert client.delete(f"/api/reports/archive/{info['name']}").status_code == 200
+    # lang không hợp lệ → 422 (Literal)
+    assert client.post("/api/reports/archive", json={"kind": "ngay", "period": "2032-01-10", "lang": "fr"}).status_code == 422

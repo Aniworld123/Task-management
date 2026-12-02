@@ -1,4 +1,4 @@
-"""Tổng hợp báo cáo ngày/tháng từ dữ liệu công việc và xuất Excel/CSV."""
+"""Tổng hợp báo cáo ngày/tháng/năm (song ngữ vi/en) và xuất Excel/CSV."""
 from __future__ import annotations
 
 import calendar
@@ -12,8 +12,10 @@ from openpyxl.chart import BarChart, Reference
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-STATUS_LABELS = {"chua_lam": "Chưa làm", "dang_lam": "Đang làm", "hoan_thanh": "Hoàn thành"}
-PRIORITY_LABELS = {"thap": "Thấp", "trung_binh": "Trung bình", "cao": "Cao"}
+from . import i18n
+
+STATUS_LABELS = i18n.STATUS["vi"]
+PRIORITY_LABELS = i18n.PRIORITY["vi"]
 
 BASE_SELECT = (
     "SELECT t.*, m.name AS member_name, m.color AS member_color, "
@@ -31,24 +33,24 @@ ORDER_BY = (
 # ---------------------------------------------------------------------------
 
 
-def row_to_task(row) -> dict:
+def row_to_task(row, lang: str = "vi") -> dict:
     t = dict(row)
     t["overdue"] = t["status"] != "hoan_thanh" and t["work_date"] < date.today().isoformat()
-    t["member_name"] = t.get("member_name") or "Chưa phân công"
+    t["member_name"] = t.get("member_name") or i18n.strings(lang)["unassigned"]
     t["member_color"] = t.get("member_color") or "#94a3b8"
     return t
 
 
-def fetch_task(conn, task_id: int) -> Optional[dict]:
+def fetch_task(conn, task_id: int, lang: str = "vi") -> Optional[dict]:
     row = conn.execute(BASE_SELECT + " WHERE t.id = ?", (task_id,)).fetchone()
-    return row_to_task(row) if row else None
+    return row_to_task(row, lang) if row else None
 
 
-def fetch_tasks_range(conn, start: str, end: str) -> list[dict]:
+def fetch_tasks_range(conn, start: str, end: str, lang: str = "vi") -> list[dict]:
     rows = conn.execute(
         BASE_SELECT + " WHERE t.work_date BETWEEN ? AND ?" + ORDER_BY, (start, end)
     ).fetchall()
-    return [row_to_task(r) for r in rows]
+    return [row_to_task(r, lang) for r in rows]
 
 
 def summarize(tasks: list[dict]) -> dict:
@@ -85,13 +87,26 @@ def group_by_member(tasks: list[dict]) -> list[dict]:
     return out
 
 
-def build_daily_report(conn, date_str: str) -> dict:
-    tasks = fetch_tasks_range(conn, date_str, date_str)
-    d = date.fromisoformat(date_str)
+def _priority_rows(tasks: list[dict], lang: str) -> list[dict]:
+    labels = i18n.PRIORITY[i18n.norm_lang(lang)]
+    out = []
+    for p in ("cao", "trung_binh", "thap"):
+        pt = [t for t in tasks if t["priority"] == p]
+        out.append({
+            "priority": p, "label": labels[p], "total": len(pt),
+            "hoan_thanh": sum(1 for t in pt if t["status"] == "hoan_thanh"),
+        })
+    return out
+
+
+def build_daily_report(conn, date_str: str, lang: str = "vi") -> dict:
+    lang = i18n.norm_lang(lang)
+    tasks = fetch_tasks_range(conn, date_str, date_str, lang)
     return {
         "loai": "ngay",
+        "lang": lang,
         "date": date_str,
-        "date_label": d.strftime("%d/%m/%Y"),
+        "date_label": i18n.date_label(date_str, lang),
         "generated_at": datetime.now().strftime("%d/%m/%Y %H:%M"),
         "summary": summarize(tasks),
         "by_member": group_by_member(tasks),
@@ -99,11 +114,12 @@ def build_daily_report(conn, date_str: str) -> dict:
     }
 
 
-def build_monthly_report(conn, month_str: str) -> dict:
+def build_monthly_report(conn, month_str: str, lang: str = "vi") -> dict:
+    lang = i18n.norm_lang(lang)
     year, month = map(int, month_str.split("-"))
     days = calendar.monthrange(year, month)[1]
     start, end = f"{month_str}-01", f"{month_str}-{days:02d}"
-    tasks = fetch_tasks_range(conn, start, end)
+    tasks = fetch_tasks_range(conn, start, end, lang)
 
     by_day = []
     for d in range(1, days + 1):
@@ -118,63 +134,46 @@ def build_monthly_report(conn, month_str: str) -> dict:
             }
         )
 
-    by_priority = []
-    for p in ("cao", "trung_binh", "thap"):
-        p_tasks = [t for t in tasks if t["priority"] == p]
-        by_priority.append(
-            {
-                "priority": p,
-                "label": PRIORITY_LABELS[p],
-                "total": len(p_tasks),
-                "hoan_thanh": sum(1 for t in p_tasks if t["status"] == "hoan_thanh"),
-            }
-        )
-
     return {
         "loai": "thang",
+        "lang": lang,
         "month": month_str,
-        "month_label": f"Tháng {month}/{year}",
+        "month_label": i18n.month_label(month_str, lang),
         "days_in_month": days,
         "generated_at": datetime.now().strftime("%d/%m/%Y %H:%M"),
         "summary": summarize(tasks),
         "by_member": group_by_member(tasks),
         "by_day": by_day,
-        "by_priority": by_priority,
+        "by_priority": _priority_rows(tasks, lang),
         "tasks": tasks,
     }
 
 
-def build_yearly_report(conn, year_str: str) -> dict:
-    year = int(year_str)
+def build_yearly_report(conn, year_str: str, lang: str = "vi") -> dict:
+    lang = i18n.norm_lang(lang)
     start, end = f"{year_str}-01-01", f"{year_str}-12-31"
-    tasks = fetch_tasks_range(conn, start, end)
+    tasks = fetch_tasks_range(conn, start, end, lang)
 
+    shorts = i18n.MONTH_SHORT[lang]
     by_month = []
     for mo in range(1, 13):
         prefix = f"{year_str}-{mo:02d}"
         mt = [t for t in tasks if t["work_date"].startswith(prefix)]
         by_month.append({
-            "month": mo, "label": f"T{mo}", "total": len(mt),
+            "month": mo, "label": shorts[mo - 1], "total": len(mt),
             "hoan_thanh": sum(1 for t in mt if t["status"] == "hoan_thanh"),
-        })
-
-    by_priority = []
-    for p in ("cao", "trung_binh", "thap"):
-        pt = [t for t in tasks if t["priority"] == p]
-        by_priority.append({
-            "priority": p, "label": PRIORITY_LABELS[p], "total": len(pt),
-            "hoan_thanh": sum(1 for t in pt if t["status"] == "hoan_thanh"),
         })
 
     return {
         "loai": "nam",
+        "lang": lang,
         "year": year_str,
-        "year_label": f"Năm {year}",
+        "year_label": i18n.strings(lang)["year_label"].format(y=year_str),
         "generated_at": datetime.now().strftime("%d/%m/%Y %H:%M"),
         "summary": summarize(tasks),
         "by_member": group_by_member(tasks),
         "by_month": by_month,
-        "by_priority": by_priority,
+        "by_priority": _priority_rows(tasks, lang),
         "tasks": tasks,
     }
 
@@ -243,14 +242,14 @@ def _fmt_rate(ws, first_row: int, last_row: int, col: int) -> None:
         ws.cell(r, col).number_format = '0.0"%"'
 
 
-def _summary_rows(s: dict) -> list[list]:
+def _summary_rows(s: dict, L: dict) -> list[list]:
     return [
-        ["Tổng công việc", s["total"]],
-        ["Hoàn thành", s["hoan_thanh"]],
-        ["Đang làm", s["dang_lam"]],
-        ["Chưa làm", s["chua_lam"]],
-        ["Quá hạn (chưa hoàn thành)", s["qua_han"]],
-        ["Tỷ lệ hoàn thành (%)", s["ty_le"]],
+        [L["total_tasks"], s["total"]],
+        [L["done"], s["hoan_thanh"]],
+        [L["doing"], s["dang_lam"]],
+        [L["todo"], s["chua_lam"]],
+        [L["overdue_full"], s["qua_han"]],
+        [L["rate_pct"], s["ty_le"]],
     ]
 
 
@@ -261,7 +260,10 @@ def _member_rows(by_member: list[dict]) -> list[list]:
     ]
 
 
-MEMBER_HEADERS = ["Nhân sự", "Tổng việc", "Hoàn thành", "Đang làm", "Chưa làm", "Quá hạn", "Tỷ lệ %"]
+def _member_headers(L: dict) -> list[str]:
+    return [L["h_member"], L["h_total"], L["h_done"], L["h_doing"], L["h_todo"], L["h_overdue"], L["h_rate"]]
+
+
 MEMBER_WIDTHS = [28, 12, 13, 12, 12, 11, 11]
 
 
@@ -274,26 +276,29 @@ def _fmt_completed(value: Optional[str]) -> str:
         return value
 
 
-def _detail_sheet(wb: Workbook, tasks: list[dict], include_date: bool, title: str) -> None:
-    ws = wb.create_sheet("Chi tiết công việc" if include_date else "Chi tiết")
-    headers = ["ID", "Công việc", "Mô tả", "Nhân sự"]
+def _detail_sheet(wb: Workbook, tasks: list[dict], include_date: bool, title: str, lang: str) -> None:
+    lang = i18n.norm_lang(lang)
+    L = i18n.strings(lang)
+    prio, status = i18n.PRIORITY[lang], i18n.STATUS[lang]
+    ws = wb.create_sheet(L["sheet_detail_tasks"] if include_date else L["sheet_detail"])
+    headers = [L["h_id"], L["h_task"], L["h_desc"], L["h_member"]]
     if include_date:
-        headers.append("Ngày")
-    headers += ["Ưu tiên", "Trạng thái", "Quá hạn", "Ghi chú", "Hoàn thành lúc"]
+        headers.append(L["h_date"])
+    headers += [L["h_priority"], L["h_status"], L["h_overdue"], L["h_note"], L["h_completed_at"]]
     ncols = len(headers)
 
     _title(ws, title, ncols)
-    _meta(ws, 2, f"{len(tasks)} công việc • sắp xếp theo ngày và độ ưu tiên", ncols)
+    _meta(ws, 2, L["detail_count_note"].format(n=len(tasks)), ncols)
 
     rows = []
     for t in tasks:
         r = [t["id"], t["title"], t["description"], t["member_name"]]
         if include_date:
-            r.append(date.fromisoformat(t["work_date"]).strftime("%d/%m/%Y"))
+            r.append(i18n.date_label(t["work_date"], lang))
         r += [
-            PRIORITY_LABELS[t["priority"]],
-            STATUS_LABELS[t["status"]],
-            "Có" if t["overdue"] else "",
+            prio[t["priority"]],
+            status[t["status"]],
+            L["yes"] if t["overdue"] else "",
             t["note"],
             _fmt_completed(t["completed_at"]),
         ]
@@ -311,7 +316,7 @@ def _detail_sheet(wb: Workbook, tasks: list[dict], include_date: bool, title: st
             oc = ws.cell(header_row + i, overdue_col)
             oc.font = Font(bold=True, color=RED)
 
-    widths = [6, 38, 36, 22] + ([12] if include_date else []) + [12, 14, 10, 30, 18]
+    widths = [6, 38, 36, 22] + ([14] if include_date else []) + [12, 14, 10, 30, 18]
     for j, w in enumerate(widths, 1):
         ws.column_dimensions[get_column_letter(j)].width = w
     ws.freeze_panes = f"A{header_row + 1}"
@@ -319,24 +324,31 @@ def _detail_sheet(wb: Workbook, tasks: list[dict], include_date: bool, title: st
         ws.auto_filter.ref = f"A{header_row}:{get_column_letter(ncols)}{header_row + len(tasks)}"
 
 
+def _lang_of(rep: dict) -> str:
+    return i18n.norm_lang(rep.get("lang", "vi"))
+
+
 def daily_to_xlsx(rep: dict) -> io.BytesIO:
+    lang = _lang_of(rep)
+    L = i18n.strings(lang)
     wb = Workbook()
     ws = wb.active
-    ws.title = "Tổng quan"
+    ws.title = L["sheet_overview"]
     s = rep["summary"]
 
-    _title(ws, f"BÁO CÁO CÔNG VIỆC NGÀY {rep['date_label']}", 7)
-    _meta(ws, 2, f"Xuất lúc {rep['generated_at']} • Tổng hợp từ dữ liệu công việc thực tế", 7)
+    _title(ws, L["daily_title"].format(date=rep["date_label"]), 7)
+    _meta(ws, 2, L["exported_at"].format(ts=rep["generated_at"]), 7)
 
-    next_row = _table(ws, 4, ["Chỉ số", "Giá trị"], _summary_rows(s), [30, 14, 13, 12, 12, 11, 11])
+    next_row = _table(ws, 4, [L["h_metric"], L["h_value"]], _summary_rows(s, L), [30, 14, 13, 12, 12, 11, 11])
     _fmt_rate(ws, 9, 9, 2)
 
-    _section(ws, next_row, "THEO NHÂN SỰ", 7)
+    _section(ws, next_row, L["sec_by_member"], 7)
     start = next_row + 1
-    _table(ws, start, MEMBER_HEADERS, _member_rows(rep["by_member"]))
+    _table(ws, start, _member_headers(L), _member_rows(rep["by_member"]))
     _fmt_rate(ws, start + 1, start + len(rep["by_member"]), 7)
 
-    _detail_sheet(wb, rep["tasks"], include_date=False, title=f"CHI TIẾT NGÀY {rep['date_label']}")
+    _detail_sheet(wb, rep["tasks"], include_date=False,
+                  title=L["detail_day_title"].format(date=rep["date_label"]), lang=lang)
 
     bio = io.BytesIO()
     wb.save(bio)
@@ -344,59 +356,72 @@ def daily_to_xlsx(rep: dict) -> io.BytesIO:
     return bio
 
 
-def monthly_to_xlsx(rep: dict) -> io.BytesIO:
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Tổng quan"
+def _overview_priority(ws, rep: dict, L: dict, period_label: str) -> None:
     s = rep["summary"]
-
-    _title(ws, f"BÁO CÁO CÔNG VIỆC {rep['month_label'].upper()}", 7)
-    _meta(ws, 2, f"Xuất lúc {rep['generated_at']} • Tổng hợp từ dữ liệu công việc thực tế", 7)
-
-    next_row = _table(ws, 4, ["Chỉ số", "Giá trị"], _summary_rows(s), [30, 14, 13, 12, 12, 11, 11])
+    _title(ws, L["period_title"].format(period=period_label.upper()), 7)
+    _meta(ws, 2, L["exported_at"].format(ts=rep["generated_at"]), 7)
+    next_row = _table(ws, 4, [L["h_metric"], L["h_value"]], _summary_rows(s, L), [30, 14, 13, 12, 12, 11, 11])
     _fmt_rate(ws, 9, 9, 2)
-
-    _section(ws, next_row, "THEO ĐỘ ƯU TIÊN", 7)
+    _section(ws, next_row, L["sec_by_priority"], 7)
     prio_rows = [
         [p["label"], p["total"], p["hoan_thanh"], round(p["hoan_thanh"] / p["total"] * 100, 1) if p["total"] else 0.0]
         for p in rep["by_priority"]
     ]
     start = next_row + 1
-    _table(ws, start, ["Độ ưu tiên", "Tổng việc", "Hoàn thành", "Tỷ lệ %"], prio_rows)
+    _table(ws, start, [L["h_priority"], L["h_total"], L["h_done"], L["h_rate"]], prio_rows)
     _fmt_rate(ws, start + 1, start + len(prio_rows), 4)
 
-    # Sheet theo nhân sự
-    ws2 = wb.create_sheet("Theo nhân sự")
-    _title(ws2, f"KẾT QUẢ THEO NHÂN SỰ — {rep['month_label'].upper()}", 7)
-    _meta(ws2, 2, f"Xuất lúc {rep['generated_at']}", 7)
-    _table(ws2, 4, MEMBER_HEADERS, _member_rows(rep["by_member"]), MEMBER_WIDTHS)
+
+def _member_sheet(wb: Workbook, rep: dict, L: dict, period_label: str):
+    ws2 = wb.create_sheet(L["sheet_by_member"])
+    _title(ws2, L["by_member_title"].format(period=period_label.upper()), 7)
+    _meta(ws2, 2, L["exported_at_short"].format(ts=rep["generated_at"]), 7)
+    _table(ws2, 4, _member_headers(L), _member_rows(rep["by_member"]), MEMBER_WIDTHS)
     _fmt_rate(ws2, 5, 4 + len(rep["by_member"]), 7)
+    return ws2
 
-    # Sheet theo ngày + biểu đồ
-    ws3 = wb.create_sheet("Theo ngày")
-    _title(ws3, f"CÔNG VIỆC THEO NGÀY — {rep['month_label'].upper()}", 3)
-    _meta(ws3, 2, f"Xuất lúc {rep['generated_at']}", 3)
-    day_rows = [[d["day"], d["total"], d["hoan_thanh"]] for d in rep["by_day"]]
-    header_row = 4
-    _table(ws3, header_row, ["Ngày", "Tổng việc", "Hoàn thành"], day_rows, [10, 12, 13])
 
+def _bar_chart(ws, header_row: int, n_rows: int, title: str, y_title: str, x_title: str,
+               colors: tuple[str, str], width: int = 26):
     chart = BarChart()
     chart.type = "col"
-    chart.title = "Tổng việc vs Hoàn thành theo ngày"
-    chart.y_axis.title = "Số công việc"
-    chart.x_axis.title = "Ngày trong tháng"
+    chart.title = title
+    chart.y_axis.title = y_title
+    chart.x_axis.title = x_title
     chart.height = 9
-    chart.width = 26
-    data = Reference(ws3, min_col=2, max_col=3, min_row=header_row, max_row=header_row + len(day_rows))
-    cats = Reference(ws3, min_col=1, min_row=header_row + 1, max_row=header_row + len(day_rows))
+    chart.width = width
+    data = Reference(ws, min_col=2, max_col=3, min_row=header_row, max_row=header_row + n_rows)
+    cats = Reference(ws, min_col=1, min_row=header_row + 1, max_row=header_row + n_rows)
     chart.add_data(data, titles_from_data=True)
     chart.set_categories(cats)
     if len(chart.series) >= 2:
-        chart.series[0].graphicalProperties.solidFill = "A5B4FC"
-        chart.series[1].graphicalProperties.solidFill = "22C55E"
-    ws3.add_chart(chart, "E4")
+        chart.series[0].graphicalProperties.solidFill = colors[0]
+        chart.series[1].graphicalProperties.solidFill = colors[1]
+    ws.add_chart(chart, "E4")
 
-    _detail_sheet(wb, rep["tasks"], include_date=True, title=f"CHI TIẾT CÔNG VIỆC {rep['month_label'].upper()}")
+
+def monthly_to_xlsx(rep: dict) -> io.BytesIO:
+    lang = _lang_of(rep)
+    L = i18n.strings(lang)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = L["sheet_overview"]
+    label = rep["month_label"]
+
+    _overview_priority(ws, rep, L, label)
+    _member_sheet(wb, rep, L, label)
+
+    ws3 = wb.create_sheet(L["sheet_by_day"])
+    _title(ws3, L["by_day_title"].format(period=label.upper()), 3)
+    _meta(ws3, 2, L["exported_at_short"].format(ts=rep["generated_at"]), 3)
+    day_rows = [[d["day"], d["total"], d["hoan_thanh"]] for d in rep["by_day"]]
+    header_row = 4
+    _table(ws3, header_row, [L["h_day"], L["h_total"], L["h_done"]], day_rows, [10, 12, 13])
+    _bar_chart(ws3, header_row, len(day_rows), L["chart_day"], L["y_tasks"], L["x_day"],
+               ("A5B4FC", "22C55E"))
+
+    _detail_sheet(wb, rep["tasks"], include_date=True,
+                  title=L["detail_period_title"].format(period=label.upper()), lang=lang)
 
     bio = io.BytesIO()
     wb.save(bio)
@@ -405,56 +430,27 @@ def monthly_to_xlsx(rep: dict) -> io.BytesIO:
 
 
 def yearly_to_xlsx(rep: dict) -> io.BytesIO:
+    lang = _lang_of(rep)
+    L = i18n.strings(lang)
     wb = Workbook()
     ws = wb.active
-    ws.title = "Tổng quan"
-    s = rep["summary"]
+    ws.title = L["sheet_overview"]
+    label = rep["year_label"]
 
-    _title(ws, f"BÁO CÁO CÔNG VIỆC {rep['year_label'].upper()}", 7)
-    _meta(ws, 2, f"Xuất lúc {rep['generated_at']} • Tổng hợp từ dữ liệu công việc thực tế", 7)
+    _overview_priority(ws, rep, L, label)
+    _member_sheet(wb, rep, L, label)
 
-    next_row = _table(ws, 4, ["Chỉ số", "Giá trị"], _summary_rows(s), [30, 14, 13, 12, 12, 11, 11])
-    _fmt_rate(ws, 9, 9, 2)
-
-    _section(ws, next_row, "THEO ĐỘ ƯU TIÊN", 7)
-    prio_rows = [
-        [p["label"], p["total"], p["hoan_thanh"], round(p["hoan_thanh"] / p["total"] * 100, 1) if p["total"] else 0.0]
-        for p in rep["by_priority"]
-    ]
-    start = next_row + 1
-    _table(ws, start, ["Độ ưu tiên", "Tổng việc", "Hoàn thành", "Tỷ lệ %"], prio_rows)
-    _fmt_rate(ws, start + 1, start + len(prio_rows), 4)
-
-    ws2 = wb.create_sheet("Theo nhân sự")
-    _title(ws2, f"KẾT QUẢ THEO NHÂN SỰ — {rep['year_label'].upper()}", 7)
-    _meta(ws2, 2, f"Xuất lúc {rep['generated_at']}", 7)
-    _table(ws2, 4, MEMBER_HEADERS, _member_rows(rep["by_member"]), MEMBER_WIDTHS)
-    _fmt_rate(ws2, 5, 4 + len(rep["by_member"]), 7)
-
-    ws3 = wb.create_sheet("Theo tháng")
-    _title(ws3, f"CÔNG VIỆC THEO THÁNG — {rep['year_label'].upper()}", 3)
-    _meta(ws3, 2, f"Xuất lúc {rep['generated_at']}", 3)
+    ws3 = wb.create_sheet(L["sheet_by_month"])
+    _title(ws3, L["by_month_title"].format(period=label.upper()), 3)
+    _meta(ws3, 2, L["exported_at_short"].format(ts=rep["generated_at"]), 3)
     month_rows = [[m["label"], m["total"], m["hoan_thanh"]] for m in rep["by_month"]]
     header_row = 4
-    _table(ws3, header_row, ["Tháng", "Tổng việc", "Hoàn thành"], month_rows, [10, 12, 13])
+    _table(ws3, header_row, [L["h_month"], L["h_total"], L["h_done"]], month_rows, [10, 12, 13])
+    _bar_chart(ws3, header_row, len(month_rows), L["chart_month"], L["y_tasks"], L["x_month"],
+               ("93C5FD", "FB923C"), width=24)
 
-    chart = BarChart()
-    chart.type = "col"
-    chart.title = "Tổng việc vs Hoàn thành theo tháng"
-    chart.y_axis.title = "Số công việc"
-    chart.x_axis.title = "Tháng trong năm"
-    chart.height = 9
-    chart.width = 24
-    data = Reference(ws3, min_col=2, max_col=3, min_row=header_row, max_row=header_row + len(month_rows))
-    cats = Reference(ws3, min_col=1, min_row=header_row + 1, max_row=header_row + len(month_rows))
-    chart.add_data(data, titles_from_data=True)
-    chart.set_categories(cats)
-    if len(chart.series) >= 2:
-        chart.series[0].graphicalProperties.solidFill = "93C5FD"
-        chart.series[1].graphicalProperties.solidFill = "FB923C"
-    ws3.add_chart(chart, "E4")
-
-    _detail_sheet(wb, rep["tasks"], include_date=True, title=f"CHI TIẾT CÔNG VIỆC {rep['year_label'].upper()}")
+    _detail_sheet(wb, rep["tasks"], include_date=True,
+                  title=L["detail_period_title"].format(period=label.upper()), lang=lang)
 
     bio = io.BytesIO()
     wb.save(bio)
@@ -467,22 +463,25 @@ def yearly_to_xlsx(rep: dict) -> io.BytesIO:
 # ---------------------------------------------------------------------------
 
 
-def tasks_to_csv(tasks: list[dict], include_date: bool) -> str:
+def tasks_to_csv(tasks: list[dict], include_date: bool, lang: str = "vi") -> str:
+    lang = i18n.norm_lang(lang)
+    L = i18n.strings(lang)
+    prio, status = i18n.PRIORITY[lang], i18n.STATUS[lang]
     buf = io.StringIO()
     w = csv.writer(buf)
-    headers = ["ID", "Công việc", "Mô tả", "Nhân sự"]
+    headers = [L["h_id"], L["h_task"], L["h_desc"], L["h_member"]]
     if include_date:
-        headers.append("Ngày")
-    headers += ["Độ ưu tiên", "Trạng thái", "Quá hạn", "Ghi chú", "Hoàn thành lúc"]
+        headers.append(L["h_date"])
+    headers += [L["h_priority"], L["h_status"], L["h_overdue"], L["h_note"], L["h_completed_at"]]
     w.writerow(headers)
     for t in tasks:
         row = [t["id"], t["title"], t["description"], t["member_name"]]
         if include_date:
             row.append(t["work_date"])
         row += [
-            PRIORITY_LABELS[t["priority"]],
-            STATUS_LABELS[t["status"]],
-            "Có" if t["overdue"] else "",
+            prio[t["priority"]],
+            status[t["status"]],
+            L["yes"] if t["overdue"] else "",
             t["note"],
             t["completed_at"] or "",
         ]

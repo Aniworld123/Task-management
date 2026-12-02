@@ -118,6 +118,7 @@ class ArchiveIn(BaseModel):
     kind: Literal["ngay", "thang", "nam"]
     period: str
     format: Literal["xlsx", "csv"] = "xlsx"
+    lang: Literal["vi", "en"] = "vi"
 
 
 # ---------------------------------------------------------------------------

@@ -1,8 +1,8 @@
 ﻿ID,Công việc,Mô tả,Nhân sự,Ngày,Độ ưu tiên,Trạng thái,Quá hạn,Ghi chú,Hoàn thành lúc
-84,Họp giao ban đầu ngày,Tổng hợp nhanh tiến độ và kế hoạch trong ngày,Trần Thị Bình,2026-12-01,Cao,Đang làm,,Cần phối hợp với bộ phận liên quan,
+84,Họp giao ban đầu ngày,Tổng hợp nhanh tiến độ và kế hoạch trong ngày,Trần Thị Bình,2026-12-01,Cao,Đang làm,Có,Cần phối hợp với bộ phận liên quan,
 82,Kiểm tra bảo mật hệ thống,Rà soát log đăng nhập bất thường,Nguyễn Văn An,2026-12-01,Trung bình,Hoàn thành,,,2026-12-01 16:29:00
-85,Sắp xếp & lưu trữ hồ sơ,Lưu trữ hồ sơ bản cứng theo danh mục,Hoàng Thu Hà,2026-12-01,Trung bình,Chưa làm,,"Đã trao đổi với khách, chờ phản hồi",
-83,Họp với đối tác,Trao đổi tiến độ hợp tác quý,Hoàng Thu Hà,2026-12-01,Thấp,Chưa làm,,"Đã trao đổi với khách, chờ phản hồi",
+85,Sắp xếp & lưu trữ hồ sơ,Lưu trữ hồ sơ bản cứng theo danh mục,Hoàng Thu Hà,2026-12-01,Trung bình,Chưa làm,Có,"Đã trao đổi với khách, chờ phản hồi",
+83,Họp với đối tác,Trao đổi tiến độ hợp tác quý,Hoàng Thu Hà,2026-12-01,Thấp,Chưa làm,Có,"Đã trao đổi với khách, chờ phản hồi",
 86,Cập nhật website,Đăng tin tức và hình ảnh mới,Phạm Quốc Dũng,2026-12-02,Trung bình,Chưa làm,,"Vướng dữ liệu đầu vào, đang gỡ",
 87,Đào tạo nhân sự mới,Hướng dẫn quy trình và công cụ làm việc,Lê Minh Châu,2026-12-02,Trung bình,Chưa làm,,Ưu tiên xử lý trước 15h,
 88,Họp review sprint,Demo tính năng và rút kinh nghiệm,Trần Thị Bình,2026-12-02,Trung bình,Chưa làm,,,

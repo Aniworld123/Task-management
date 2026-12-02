@@ -1,0 +1,6 @@
+﻿ID,Công việc,Mô tả,Nhân sự,Độ ưu tiên,Trạng thái,Quá hạn,Ghi chú,Hoàn thành lúc
+86,Cập nhật website,Đăng tin tức và hình ảnh mới,Phạm Quốc Dũng,Trung bình,Chưa làm,,"Vướng dữ liệu đầu vào, đang gỡ",
+87,Đào tạo nhân sự mới,Hướng dẫn quy trình và công cụ làm việc,Lê Minh Châu,Trung bình,Chưa làm,,Ưu tiên xử lý trước 15h,
+88,Họp review sprint,Demo tính năng và rút kinh nghiệm,Trần Thị Bình,Trung bình,Chưa làm,,,
+89,Kiểm thử tính năng đăng nhập,Chạy test case trên môi trường staging,Trần Thị Bình,Trung bình,Chưa làm,,Cần phối hợp với bộ phận liên quan,
+90,Tổng hợp chấm công,Đối chiếu ngày công và tăng ca,Nguyễn Văn An,Thấp,Chưa làm,,Ưu tiên xử lý trước 15h,
